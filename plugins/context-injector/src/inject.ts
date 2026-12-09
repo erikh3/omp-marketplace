@@ -89,7 +89,7 @@ export async function buildSkillContent(
 	});
 
 	try {
-		const result = await buildSkillPromptMessage(skill, "", "autoload");
+		const result = await buildSkillPromptMessage(skill, { args: "" }, "autoload");
 		// Guard against future API shape changes
 		if (!result?.message || typeof result.message !== "string") {
 			logger.warn(`context-injector: unexpected response shape from buildSkillPromptMessage for '${name}'`);

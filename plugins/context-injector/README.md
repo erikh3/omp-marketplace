@@ -15,6 +15,8 @@ only once per session (`once: true`), so the cost is paid once at the first turn
 Skill entries are resolved via omp's active skill registry and rendered using the
 same format omp uses for native skill autoloading (`buildSkillPromptMessage`).
 
+Requires OMP 19.4.9 or newer for the current skill invocation API.
+
 ## Configuration
 
 Create `~/.omp/agent/context-injector.yml` for user-level (all projects) or

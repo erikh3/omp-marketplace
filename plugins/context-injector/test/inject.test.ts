@@ -5,13 +5,15 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
+const nativeBuildSkillPromptMessage = realPiCodingAgent.buildSkillPromptMessage;
+
 let activeSkills: Skill[] = [];
 const getActiveSkills = mock(() => activeSkills);
 
-let buildSkillPromptMessageImpl: (skill: Skill) => Promise<{ message: string; details: object }> =
+let buildSkillPromptMessageImpl: (skill: Skill, invocation: { args: string }) => Promise<{ message: string; details: object }> =
 	async (skill) => ({ message: `skill content for ${skill.name}`, details: {} });
 const buildSkillPromptMessage = mock(
-	(skill: Skill, _args: string, _kind: string) => buildSkillPromptMessageImpl(skill),
+	(skill: Skill, invocation: { args: string }, _kind: string) => buildSkillPromptMessageImpl(skill, invocation),
 );
 
 mock.module("@oh-my-pi/pi-coding-agent", () => ({
@@ -162,6 +164,17 @@ describe("buildSection", () => {
 		activeSkills = [{ name: "my-skill", filePath: "/fake/skill.md", baseDir: "/fake", source: "test" }];
 		const result = await buildSection({ path: "skill://my-skill", label: "My Skill" }, logger);
 		expect(result).toBe("## My Skill\n\nskill content for my-skill");
+	});
+
+	test("renders an autoloaded skill through the current OMP renderer", async () => {
+		const filePath = join(tmpDir, "SKILL.md");
+		writeFileSync(filePath, "---\nname: my-skill\ndescription: Test skill\n---\n\nFollow the real skill instructions.\n");
+		activeSkills = [{ name: "my-skill", filePath, baseDir: tmpDir, source: "test" }];
+		buildSkillPromptMessageImpl = (skill, invocation) =>
+			nativeBuildSkillPromptMessage(skill, invocation, "autoload");
+		const result = await buildSection({ path: "skill://my-skill" }, logger);
+		expect(result).toContain("Follow the real skill instructions.");
+		expect(result).toContain(`Skill: ${filePath}`);
 	});
 
 	test("returns null and warns when skill not found", async () => {
