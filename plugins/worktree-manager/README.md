@@ -20,8 +20,9 @@ If the main-checkout status check fails, creation does not proceed.
 
 Every backend manages Git worktrees. Backend selection is automatic:
 
-- `HERDR_ENV=1`: Herdr creates the worktree and owns its location.
-- Otherwise: Git creates it at `<repository>/.omp/worktrees/<branch>`.
+- `HERDR_ENV=1`: the Herdr TUI creates the worktree and owns its location. This takes precedence when the TUI runs inside Desktop.
+- `HC_TERMINAL_ID` without the TUI marker: Herdr Core/Desktop placement uses Git at `<directory>/<repo>/<branch>`, replacing branch slashes with dashes. The directory comes from `worktrees.directory` in Desktop's `settings.json`, under `HERDR_APP_HOME` or `~/.config/herdr-app`. It defaults to `~/.herdr/worktrees` and accepts absolute or home-relative paths. No TUI commands run and no Desktop panes open.
+- Neither marker: Git creates it at `<repository>/.omp/worktrees/<branch>`.
 
 The Git backend accepts ordered `gitGlobalArgs` and `worktreeArgs`. It keeps supported flags in their original command positions. It rejects only values that would replace the repository, operation, branch, base ref, or managed destination.
 
@@ -39,7 +40,7 @@ When an absolute destination violates the active backend policy, the Bash result
 ~/.omp/agent/worktree-manager-incidents.json
 ```
 
-The next OMP session in that repository receives a `nextTurn` reminder until `worktree_manager` removes the worktree. No session replay, rewind, or history mutation is supported.
+The next OMP session in that repository rechecks saved incidents against registered worktrees and the active placement policy. Removed worktrees and locations now accepted by that policy are cleared without deleting any checkout. Remaining mismatches receive a `nextTurn` reminder until `worktree_manager` removes the worktree. No session replay, rewind, or history mutation is supported.
 
 OMP task isolation and pull-request checkout remain separate temporary checkout features. This plugin does not replace or block either path.
 

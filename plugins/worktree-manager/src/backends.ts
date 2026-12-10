@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readlink, realpath, unlink } from "node:fs/promises";
-import { basename, dirname, join, resolve, sep } from "node:path";
+import { mkdir, readdir, readFile, readlink, realpath, unlink } from "node:fs/promises";
+import { homedir } from "node:os";
+import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 
 import {
 	resolveManagedPath,
@@ -84,7 +85,7 @@ async function listGitWorktrees(runner: CommandRunner, context: BackendContext):
 
 /** Git placement adapter for durable worktrees managed below the repository. */
 export class GitBackend implements WorktreeBackend {
-	readonly id = "git";
+	readonly id: string = "git";
 
 	constructor(private readonly runner: CommandRunner) {}
 
@@ -92,7 +93,7 @@ export class GitBackend implements WorktreeBackend {
 		return true;
 	}
 
-	async placementPolicy(context: BackendContext): Promise<PlacementPolicy> {
+	async placementPolicy(context: BackendContext): Promise<Extract<PlacementPolicy, { kind: "local" }>> {
 		return {
 			kind: "local",
 			expected: resolve(context.repository, ".omp", "worktrees"),
@@ -106,7 +107,8 @@ export class GitBackend implements WorktreeBackend {
 		await requireSuccess(this.runner, "git", ["check-ref-format", "--branch", request.branch], context, "Invalid branch");
 		await requireSuccess(this.runner, "git", ["rev-parse", "--verify", "--quiet", `${request.baseRef}^{commit}`], context, "Invalid base ref");
 
-		const destination = resolveManagedPath(context.repository, request.branch);
+		const policy = await this.placementPolicy(context);
+		const destination = resolveManagedPath(policy.managedRoot, this.branchDirectory(request.branch));
 		if (existsSync(destination)) throw new WorktreeManagerError(`Worktree destination already exists: ${destination}`);
 		await mkdir(dirname(destination), { recursive: true });
 		await requireSuccess(
@@ -116,11 +118,15 @@ export class GitBackend implements WorktreeBackend {
 			context,
 			"Cannot create Git worktree",
 		);
-		return { path: destination, policy: await this.placementPolicy(context) };
+		return { path: destination, policy };
 	}
 
 	listAll(context: BackendContext): Promise<GitWorktree[]> {
 		return listGitWorktrees(this.runner, context);
+	}
+
+	protected branchDirectory(branch: string): string {
+		return branch;
 	}
 
 
@@ -169,6 +175,41 @@ export class GitBackend implements WorktreeBackend {
 				// ignore per-entry errors
 			}
 		}
+	}
+}
+
+/** Desktop uses Git lifecycle commands and the app's configured worktree directory. */
+class HerdrDesktopBackend extends GitBackend {
+	override readonly id = "herdr-desktop";
+
+	constructor(runner: CommandRunner, private readonly env: NodeJS.ProcessEnv) {
+		super(runner);
+	}
+
+	override async placementPolicy(context: BackendContext) {
+		const home = homedir();
+		const appHome = this.env["HERDR_APP_HOME"] || join(home, ".config", "herdr-app");
+		let directory = join(home, ".herdr", "worktrees");
+		try {
+			const settings = parseJson(await readFile(join(appHome, "settings.json"), "utf8"), "Invalid Herdr Desktop settings");
+			const worktrees = settings["worktrees"];
+			if (worktrees && typeof worktrees === "object" && "directory" in worktrees) {
+				const configured = worktrees.directory;
+				if (typeof configured !== "string" || !configured.trim()) {
+					throw new WorktreeManagerError("Herdr Desktop worktrees.directory must be an absolute or home-relative path");
+				}
+				directory = configured === "~" ? home : configured.startsWith("~/") ? join(home, configured.slice(2)) : configured;
+				if (!isAbsolute(directory)) throw new WorktreeManagerError("Herdr Desktop worktrees.directory must be an absolute or home-relative path");
+			}
+		} catch (error) {
+			if (!error || typeof error !== "object" || !("code" in error) || error.code !== "ENOENT") throw error;
+		}
+		const managedRoot = resolve(directory, basename(context.repository));
+		return { kind: "local" as const, expected: managedRoot, managedRoot };
+	}
+
+	protected override branchDirectory(branch: string): string {
+		return branch.replaceAll("/", "-");
 	}
 }
 
@@ -298,9 +339,11 @@ function findWorkspaceId(value: unknown): string | undefined {
 	return undefined;
 }
 
-export function selectBackend(runner: CommandRunner, herdrEnabled = process.env["HERDR_ENV"] === "1"): WorktreeBackend {
-	const herdr = new HerdrBackend(runner, herdrEnabled);
-	return herdr.isAvailable() ? herdr : new GitBackend(runner);
+/** Selects TUI first when nested in Desktop, then Core/Desktop, then plain Git. */
+export function selectBackend(runner: CommandRunner, env: NodeJS.ProcessEnv = process.env): WorktreeBackend {
+	if (env["HERDR_ENV"] === "1") return new HerdrBackend(runner, true, env["HERDR_WORKSPACE_ID"]);
+	if (env["HC_TERMINAL_ID"]?.trim()) return new HerdrDesktopBackend(runner, env);
+	return new GitBackend(runner);
 }
 
 export function describeRepository(repository: string): string {

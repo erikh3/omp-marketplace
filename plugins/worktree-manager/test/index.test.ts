@@ -7,6 +7,8 @@ import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import worktreeManager from "../src/index.ts";
 
 import { IncidentStore } from "../src/incident-store.ts";
+import { GitBackend } from "../src/backends.ts";
+import { WorktreeService } from "../src/worktree-service.ts";
 
 const directories: string[] = [];
 
@@ -36,7 +38,7 @@ test("registers a lifecycle tool and lets direct worktree Bash calls continue", 
 			stdout: args[0] === "rev-parse"
 				? `${root}\n`
 				: args[0] === "worktree" && args[1] === "list"
-					? `worktree ${root}\nbranch refs/heads/main\n\nworktree /tmp/prunable\nprunable stale\n\nworktree ${join(root, ".omp", "worktrees", "topic")}\nbranch refs/heads/topic\n`
+					? `worktree ${root}\nbranch refs/heads/main\n\nworktree /tmp/prunable\nprunable stale\n\nworktree ${join(root, "outside")}\nbranch refs/heads/outside\n\nworktree ${join(root, ".omp", "worktrees", "topic")}\nbranch refs/heads/topic\n`
 					: "",
 			stderr: "",
 			code: 0,
@@ -66,11 +68,8 @@ test("registers a lifecycle tool and lets direct worktree Bash calls continue", 
 		createdAt: "2026-01-01T00:00:00.000Z",
 	});
 
-	const priorHerdr = process.env["HERDR_ENV"];
-	delete process.env["HERDR_ENV"];
-	worktreeManager(api, { incidents });
-	if (priorHerdr === undefined) delete process.env["HERDR_ENV"];
-	else process.env["HERDR_ENV"] = priorHerdr;
+	const service = new WorktreeService(api, incidents, new GitBackend(api));
+	worktreeManager(api, { incidents, service });
 
 	expect(tool?.name).toBe("worktree_manager");
 	await handlers["session_start"]?.({}, context);
@@ -81,5 +80,5 @@ test("registers a lifecycle tool and lets direct worktree Bash calls continue", 
 		input: { command: `git worktree add ${join(root, ".omp", "worktrees", "topic")} HEAD` },
 	}, context)).toBeUndefined();
 	const result = await tool?.execute("tool-1", { action: "list", repository: root });
-	expect(result?.content[0]?.text).toBe(`Backend: git\nRepository: ${root}\nWorktree locations:\n- ${join(root, ".omp", "worktrees", "topic")}`);
+	expect(result?.content[0]?.text).toBe(`Backend: git\nRepository: ${root}\nWorktree locations:\n- ${join(root, "outside")}\n- ${join(root, ".omp", "worktrees", "topic")}`);
 });

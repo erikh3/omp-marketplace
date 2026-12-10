@@ -3,7 +3,7 @@ import { realpath } from "node:fs/promises";
 import { selectBackend } from "./backends.ts";
 import type { CommandRunner, PlacementPolicy, WorktreeBackend } from "./backends.ts";
 import { IncidentStore } from "./incident-store.ts";
-import { requireCreateRequest, requirePathRequest, WorktreeManagerError } from "./validation.ts";
+import { isPathWithin, requireCreateRequest, requirePathRequest, WorktreeManagerError } from "./validation.ts";
 import type { WorktreeRequest } from "./validation.ts";
 
 export interface WorktreeServiceResult {
@@ -94,6 +94,25 @@ export class WorktreeService {
 			backend: this.backend.id,
 			policy: await this.backend.placementPolicy({ repository: root, signal }),
 		};
+	}
+
+	/** Drops saved incidents whose worktree disappeared or now matches the active placement. */
+	async unresolvedIncidents(repository: string) {
+		const incidents = await this.incidents.list(repository);
+		if (incidents.length === 0) return [];
+		const context = { repository };
+		const worktrees = await this.backend.listAll(context);
+		const policy = await this.backend.placementPolicy(context);
+		const unresolved = [];
+		for (const incident of incidents) {
+			const worktree = worktrees.find((entry) => entry.path === incident.path && !entry.isPrunable);
+			if (!worktree || (policy.kind === "local" && isPathWithin(incident.path, policy.managedRoot))) {
+				await this.incidents.clear(repository, incident.path);
+			} else {
+				unresolved.push(incident);
+			}
+		}
+		return unresolved;
 	}
 
 	private async canonicalPath(path: string): Promise<string> {
