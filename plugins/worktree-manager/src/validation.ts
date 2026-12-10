@@ -24,8 +24,7 @@ export function isPathWithin(path: string, parent: string): boolean {
 	return relation === "" || (!relation.startsWith(`..${sep}`) && relation !== "..");
 }
 
-export function resolveManagedPath(repository: string, branch: string): string {
-	const managedRoot = resolve(repository, ".omp", "worktrees");
+export function resolveManagedPath(managedRoot: string, branch: string): string {
 	const destination = resolve(managedRoot, branch);
 	if (!isPathWithin(destination, managedRoot)) {
 		throw new WorktreeManagerError("Branch resolves outside the managed worktree root");

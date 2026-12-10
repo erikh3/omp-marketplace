@@ -132,7 +132,7 @@ export default function worktreeManager(pi: ExtensionAPI, options: WorktreeManag
 	pi.on("session_start", async (_event, ctx) => {
 		try {
 			const repository = await service.resolveRepository(ctx.cwd);
-			const unresolved = await incidents.list(repository);
+			const unresolved = await service.unresolvedIncidents(repository);
 			if (unresolved.length === 0) return;
 			pi.sendMessage(unresolved.map(incidentReminder).join("\n\n"), { deliverAs: "nextTurn" });
 		} catch {
