@@ -3,7 +3,7 @@
 Warns when the main OMP session's estimated used context reaches a configurable token threshold. It shows one compact yellow row below the editor, near the built-in status line, only after the latest user-facing work has settled. The row is the notification: no extra channels, no stacked rows, no transient alerts, and no speech.
 
 ```text
-GPT-6 context warning: ~250,000 tokens >= 250,000. Consider /compact.
+GPT-6 context warning: ~272,000 tokens >= 272,000. Consider /compact.
 ```
 
 Both values are formatted as comma-separated decimal integers. The tilde marks an estimate, and the text makes no billing claim. `getContextUsage().tokens` is OMP's current context estimate, not an invoice or an exact provider request input. An end-of-turn warning cannot prevent the request that crossed the threshold, and it cannot retrospectively prove how any completed request was billed.
@@ -21,7 +21,7 @@ Plugin settings:
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `enabled` | `true` | Show the warning row. `false` clears the row and crossing state; no warning until enabled. |
-| `thresholdTokens` | `250000` | Warning trigger on OMP's estimated used context, in tokens. Positive safe integer, minimum `1`, step `1`. |
+| `thresholdTokens` | `272000` | Warning trigger on OMP's estimated used context, in tokens. Positive safe integer, minimum `1`, step `1`. |
 
 Missing values use the declared defaults. Non-Boolean `enabled` values and thresholds that are fractional, non-finite, nonpositive, or unsafe are rejected. An invalid effective configuration produces no row and must not rewrite stored settings.
 

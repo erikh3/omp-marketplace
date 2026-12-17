@@ -154,7 +154,7 @@ describe("gpt6-context-warning lifecycle", () => {
 
 	test("a settled completion above the threshold shows exactly one keyed row", async () => {
 		const world = makeWorld();
-		world.tokens = 250_000;
+		world.tokens = 272_000;
 		const handlers = handlersFor(world);
 		await fireAsync(handlers, "session_start", world);
 		fire(handlers, "agent_end", world);
@@ -164,7 +164,7 @@ describe("gpt6-context-warning lifecycle", () => {
 
 	test("an omitted terminal flag on agent_end samples and shows a row", async () => {
 		const world = makeWorld();
-		world.tokens = 250_000;
+		world.tokens = 272_000;
 		const handlers = handlersFor(world);
 		await fireAsync(handlers, "session_start", world);
 		fire(handlers, "agent_end", world);
@@ -173,7 +173,7 @@ describe("gpt6-context-warning lifecycle", () => {
 
 	test("an explicit false terminal flag on agent_end samples and shows a row", async () => {
 		const world = makeWorld();
-		world.tokens = 250_000;
+		world.tokens = 272_000;
 		const handlers = handlersFor(world);
 		await fireAsync(handlers, "session_start", world);
 		fire(handlers, "agent_end", world, { willContinue: false, awaitingAsyncWork: false });
@@ -299,7 +299,7 @@ describe("gpt6-context-warning lifecycle", () => {
 	});
 
 	test("invalid configuration shows no row", async () => {
-		getPluginSettings.mockResolvedValue({ thresholdTokens: 250_000.5 });
+		getPluginSettings.mockResolvedValue({ thresholdTokens: 272_000.5 });
 		const world = makeWorld();
 		world.tokens = 300_000;
 		const handlers = handlersFor(world);
@@ -354,24 +354,24 @@ describe("gpt6-context-warning lifecycle", () => {
 		await fireAsync(handlers, "session_start", world);
 		fire(handlers, "agent_end", world);
 		expect(world.widgets.size).toBe(1);
-		world.tokens = 249_999;
+		world.tokens = 271_999;
 		fire(handlers, "agent_end", world);
 		expect(world.widgets.size).toBe(0);
-		world.tokens = 250_000;
+		world.tokens = 272_000;
 		fire(handlers, "agent_end", world);
 		expect(world.widgets.size).toBe(1);
 	});
 
-	test("250000, 270000, 300000 on settled turns update the same keyed row", async () => {
+	test("272000, 290000, 300000 on settled turns update the same keyed row", async () => {
 		const world = makeWorld();
 		const handlers = handlersFor(world);
 		await fireAsync(handlers, "session_start", world);
-		for (const tokens of [250_000, 270_000, 300_000]) {
+		for (const tokens of [272_000, 290_000, 300_000]) {
 			world.tokens = tokens;
 			fire(handlers, "agent_end", world);
 			expect(world.widgets.size).toBe(1);
 		}
-		expect(rowText(world)).toBe("<<warning:GPT-6 context warning: ~300,000 tokens >= 250,000. Consider /compact.>>");
+		expect(rowText(world)).toBe("<<warning:GPT-6 context warning: ~300,000 tokens >= 272,000. Consider /compact.>>");
 	});
 
 	test("session resets remove the row without warning, each from a fresh visible row", async () => {
@@ -399,20 +399,20 @@ describe("gpt6-context-warning lifecycle", () => {
 	});
 
 	test("a custom threshold changes where the warning appears", async () => {
-		getPluginSettings.mockResolvedValue({ thresholdTokens: 272_000 });
+		getPluginSettings.mockResolvedValue({ thresholdTokens: 300_000 });
 		const world = makeWorld();
-		world.tokens = 272_000;
+		world.tokens = 300_000;
 		const handlers = handlersFor(world);
 		await fireAsync(handlers, "session_start", world);
 		fire(handlers, "agent_end", world);
 		expect(world.widgets.size).toBe(1);
-		expect(rowText(world)).toBe("<<warning:GPT-6 context warning: ~272,000 tokens >= 272,000. Consider /compact.>>");
+		expect(rowText(world)).toBe("<<warning:GPT-6 context warning: ~300,000 tokens >= 300,000. Consider /compact.>>");
 	});
 
 	test("a custom threshold below equality removes the row", async () => {
-		getPluginSettings.mockResolvedValue({ thresholdTokens: 272_000 });
+		getPluginSettings.mockResolvedValue({ thresholdTokens: 300_000 });
 		const world = makeWorld();
-		world.tokens = 271_999;
+		world.tokens = 299_999;
 		const handlers = handlersFor(world);
 		await fireAsync(handlers, "session_start", world);
 		fire(handlers, "agent_end", world);
@@ -421,22 +421,22 @@ describe("gpt6-context-warning lifecycle", () => {
 
 	test("the rendered row uses the live theme warning token", async () => {
 		const world = makeWorld();
-		world.tokens = 250_000;
+		world.tokens = 272_000;
 		const handlers = handlersFor(world);
 		await fireAsync(handlers, "session_start", world);
 		fire(handlers, "agent_end", world);
-		expect(rowText(world)).toBe("<<warning:GPT-6 context warning: ~250,000 tokens >= 250,000. Consider /compact.>>");
+		expect(rowText(world)).toBe("<<warning:GPT-6 context warning: ~272,000 tokens >= 272,000. Consider /compact.>>");
 	});
 
 	test("a live theme mutation after the row is visible changes the rendered color", async () => {
 		const world = makeWorld();
-		world.tokens = 250_000;
+		world.tokens = 272_000;
 		const handlers = handlersFor(world);
 		await fireAsync(handlers, "session_start", world);
 		fire(handlers, "agent_end", world);
-		expect(rowText(world)).toBe("<<warning:GPT-6 context warning: ~250,000 tokens >= 250,000. Consider /compact.>>");
+		expect(rowText(world)).toBe("<<warning:GPT-6 context warning: ~272,000 tokens >= 272,000. Consider /compact.>>");
 		world.ctx.ui.theme = { fg: (color, text) => `[mutated:${color}]${text}` };
-		expect(rowText(world)).toBe("[mutated:warning]GPT-6 context warning: ~250,000 tokens >= 250,000. Consider /compact.");
+		expect(rowText(world)).toBe("[mutated:warning]GPT-6 context warning: ~272,000 tokens >= 272,000. Consider /compact.");
 	});
 
 	test("an identity change clears the row and re-samples only at the next settled end", async () => {
@@ -529,14 +529,14 @@ describe("gpt6-context-warning lifecycle", () => {
 
 	test("a cwd change first observed at settled end loads the new threshold and shows a fresh row on the same completion", async () => {
 		const world = makeWorld();
-		world.tokens = 272_000;
+		world.tokens = 300_000;
 		const handlers = handlersFor(world);
 		await fireAsync(handlers, "session_start", world);
 		world.ctx.cwd = "/tmp/switched-cwd";
-		getPluginSettings.mockResolvedValue({ thresholdTokens: 272_000 });
+		getPluginSettings.mockResolvedValue({ thresholdTokens: 300_000 });
 		await fireAsync(handlers, "agent_end", world);
 		expect(world.widgets.size).toBe(1);
-		expect(rowText(world)).toBe("<<warning:GPT-6 context warning: ~272,000 tokens >= 272,000. Consider /compact.>>");
+		expect(rowText(world)).toBe("<<warning:GPT-6 context warning: ~300,000 tokens >= 300,000. Consider /compact.>>");
 		expect(getPluginSettings).toHaveBeenLastCalledWith("gpt6-context-warning", "/tmp/switched-cwd");
 	});
 

@@ -12,7 +12,7 @@ import {
 	type CrossingState,
 } from "../src/core.ts";
 
-const DEFAULTS = { enabled: true, thresholdTokens: 250_000 };
+const DEFAULTS = { enabled: true, thresholdTokens: 272_000 };
 
 function state(overrides: Partial<CrossingState> = {}): CrossingState {
 	return { ...initialCrossingState(), ...overrides };
@@ -77,7 +77,7 @@ describe("modelIdMatchesGpt6", () => {
 
 describe("resolveConfig", () => {
 	test("missing values use the declared defaults", () => {
-		expect(resolveConfig(DEFAULTS, {})).toEqual({ enabled: true, thresholdTokens: 250_000 });
+		expect(resolveConfig(DEFAULTS, {})).toEqual({ enabled: true, thresholdTokens: 272_000 });
 	});
 
 	test("a present boolean and positive integer are used", () => {
@@ -92,14 +92,14 @@ describe("resolveConfig", () => {
 	});
 
 	test("fractional, non-finite, nonpositive, and unsafe thresholds are invalid", () => {
-		expect(resolveConfig(DEFAULTS, { thresholdTokens: 250_000.5 })).toBeUndefined();
+		expect(resolveConfig(DEFAULTS, { thresholdTokens: 272_000.5 })).toBeUndefined();
 		expect(resolveConfig(DEFAULTS, { thresholdTokens: Number.NaN })).toBeUndefined();
 		expect(resolveConfig(DEFAULTS, { thresholdTokens: Number.POSITIVE_INFINITY })).toBeUndefined();
 		expect(resolveConfig(DEFAULTS, { thresholdTokens: Number.NEGATIVE_INFINITY })).toBeUndefined();
 		expect(resolveConfig(DEFAULTS, { thresholdTokens: 0 })).toBeUndefined();
 		expect(resolveConfig(DEFAULTS, { thresholdTokens: -1 })).toBeUndefined();
 		expect(resolveConfig(DEFAULTS, { thresholdTokens: Number.MAX_SAFE_INTEGER + 1 })).toBeUndefined();
-		expect(resolveConfig(DEFAULTS, { thresholdTokens: "250000" })).toBeUndefined();
+		expect(resolveConfig(DEFAULTS, { thresholdTokens: "272000" })).toBeUndefined();
 		expect(resolveConfig(DEFAULTS, { thresholdTokens: null })).toBeUndefined();
 	});
 });
@@ -107,15 +107,15 @@ describe("resolveConfig", () => {
 describe("isValidSample", () => {
 	test("finite nonnegative safe integers are valid, including zero", () => {
 		expect(isValidSample(0)).toBe(true);
-		expect(isValidSample(250_000)).toBe(true);
+		expect(isValidSample(272_000)).toBe(true);
 	});
 
 	test("missing, wrong-type, negative, fractional, and unsafe values are unknown", () => {
 		expect(isValidSample(undefined)).toBe(false);
 		expect(isValidSample(null)).toBe(false);
-		expect(isValidSample("250000")).toBe(false);
+		expect(isValidSample("272000")).toBe(false);
 		expect(isValidSample(-1)).toBe(false);
-		expect(isValidSample(250_000.5)).toBe(false);
+		expect(isValidSample(272_000.5)).toBe(false);
 		expect(isValidSample(Number.NaN)).toBe(false);
 		expect(isValidSample(Number.POSITIVE_INFINITY)).toBe(false);
 		expect(isValidSample(Number.NEGATIVE_INFINITY)).toBe(false);
@@ -129,34 +129,34 @@ describe("isValidSample", () => {
 
 describe("crossing transitions", () => {
 	test("a valid sample at the threshold shows one row", () => {
-		const result = onSettledCompletion(state(), { sample: { tokens: 250_000 }, thresholdTokens: 250_000 });
+		const result = onSettledCompletion(state(), { sample: { tokens: 272_000 }, thresholdTokens: 272_000 });
 		expect(result.transition).toBe("show");
 		expect(result.state.visible).toBe(true);
 		expect(result.state.aboveThreshold).toBe(true);
-		expect(result.state.lastValidTokens).toBe(250_000);
+		expect(result.state.lastValidTokens).toBe(272_000);
 	});
 
 	test("a jump from below to above shows one row at the settled end", () => {
-		const below = onSettledCompletion(state(), { sample: { tokens: 200_000 }, thresholdTokens: 250_000 });
+		const below = onSettledCompletion(state(), { sample: { tokens: 200_000 }, thresholdTokens: 272_000 });
 		expect(below.transition).toBe("remove");
 		expect(below.state.visible).toBe(false);
-		const above = onSettledCompletion(below.state, { sample: { tokens: 300_000 }, thresholdTokens: 250_000 });
+		const above = onSettledCompletion(below.state, { sample: { tokens: 300_000 }, thresholdTokens: 272_000 });
 		expect(above.transition).toBe("show");
 		expect(above.state.visible).toBe(true);
 	});
 
 	test("a retained above-threshold sample updates the same row without stacking", () => {
-		const first = onSettledCompletion(state(), { sample: { tokens: 250_000 }, thresholdTokens: 250_000 });
-		const second = onSettledCompletion(first.state, { sample: { tokens: 270_000 }, thresholdTokens: 250_000 });
+		const first = onSettledCompletion(state(), { sample: { tokens: 272_000 }, thresholdTokens: 272_000 });
+		const second = onSettledCompletion(first.state, { sample: { tokens: 290_000 }, thresholdTokens: 272_000 });
 		expect(second.transition).toBe("update");
 		expect(second.state.visible).toBe(true);
-		expect(second.state.lastValidTokens).toBe(270_000);
+		expect(second.state.lastValidTokens).toBe(290_000);
 	});
 
-	test("250000, 270000, 300000 on settled turns update the same keyed row", () => {
-		const first = onSettledCompletion(state(), { sample: { tokens: 250_000 }, thresholdTokens: 250_000 });
-		const second = onSettledCompletion(first.state, { sample: { tokens: 270_000 }, thresholdTokens: 250_000 });
-		const third = onSettledCompletion(second.state, { sample: { tokens: 300_000 }, thresholdTokens: 250_000 });
+	test("272000, 290000, 300000 on settled turns update the same keyed row", () => {
+		const first = onSettledCompletion(state(), { sample: { tokens: 272_000 }, thresholdTokens: 272_000 });
+		const second = onSettledCompletion(first.state, { sample: { tokens: 290_000 }, thresholdTokens: 272_000 });
+		const third = onSettledCompletion(second.state, { sample: { tokens: 300_000 }, thresholdTokens: 272_000 });
 		expect(first.transition).toBe("show");
 		expect(second.transition).toBe("update");
 		expect(third.transition).toBe("update");
@@ -164,37 +164,43 @@ describe("crossing transitions", () => {
 	});
 
 	test("a below-threshold sample removes the row and clears the latch", () => {
-		const above = onSettledCompletion(state(), { sample: { tokens: 250_000 }, thresholdTokens: 250_000 });
-		const below = onSettledCompletion(above.state, { sample: { tokens: 249_999 }, thresholdTokens: 250_000 });
+		const above = onSettledCompletion(state(), { sample: { tokens: 272_000 }, thresholdTokens: 272_000 });
+		const below = onSettledCompletion(above.state, { sample: { tokens: 271_999 }, thresholdTokens: 272_000 });
 		expect(below.transition).toBe("remove");
 		expect(below.state.visible).toBe(false);
 		expect(below.state.aboveThreshold).toBe(false);
 	});
 
+	test("a sample one token above the threshold shows the row", () => {
+		const result = onSettledCompletion(state(), { sample: { tokens: 272_001 }, thresholdTokens: 272_000 });
+		expect(result.transition).toBe("show");
+		expect(result.state.visible).toBe(true);
+	});
+
 	test("an unknown sample preserves the latch and last valid sample and shows nothing", () => {
-		const above = onSettledCompletion(state(), { sample: { tokens: 250_000 }, thresholdTokens: 250_000 });
-		const unknown = onSettledCompletion(above.state, { sample: undefined, thresholdTokens: 250_000 });
+		const above = onSettledCompletion(state(), { sample: { tokens: 272_000 }, thresholdTokens: 272_000 });
+		const unknown = onSettledCompletion(above.state, { sample: undefined, thresholdTokens: 272_000 });
 		expect(unknown.transition).toBe("none");
 		expect(unknown.state.visible).toBe(false);
-		expect(unknown.state.lastValidTokens).toBe(250_000);
+		expect(unknown.state.lastValidTokens).toBe(272_000);
 		expect(unknown.state.aboveThreshold).toBe(true);
 	});
 
 	test("an unknown sample does not re-arm the crossing state", () => {
-		const unknown = onSettledCompletion(state({ aboveThreshold: true, lastValidTokens: 250_000, visible: false }), {
+		const unknown = onSettledCompletion(state({ aboveThreshold: true, lastValidTokens: 272_000, visible: false }), {
 			sample: undefined,
-			thresholdTokens: 250_000,
+			thresholdTokens: 272_000,
 		});
 		expect(unknown.transition).toBe("none");
 		expect(unknown.state.visible).toBe(false);
 	});
 
 	test("agent_start hides the row but retains the latch and last valid sample", () => {
-		const above = onSettledCompletion(state(), { sample: { tokens: 250_000 }, thresholdTokens: 250_000 });
+		const above = onSettledCompletion(state(), { sample: { tokens: 272_000 }, thresholdTokens: 272_000 });
 		const started = onAgentStart(above.state);
 		expect(started.visible).toBe(false);
 		expect(started.aboveThreshold).toBe(true);
-		expect(started.lastValidTokens).toBe(250_000);
+		expect(started.lastValidTokens).toBe(272_000);
 	});
 
 	test("onReset clears the latch and the sample", () => {
@@ -207,7 +213,7 @@ describe("crossing transitions", () => {
 
 describe("formatRow", () => {
 	test("formats both values as comma-separated decimals at the defaults", () => {
-		expect(formatRow(250_000, 250_000)).toBe("GPT-6 context warning: ~250,000 tokens >= 250,000. Consider /compact.");
+		expect(formatRow(272_000, 272_000)).toBe("GPT-6 context warning: ~272,000 tokens >= 272,000. Consider /compact.");
 	});
 
 	test("keeps the warning label and token estimate at the beginning", () => {

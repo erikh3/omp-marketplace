@@ -1,6 +1,6 @@
 {
   "name": "gpt6-context-warning",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Warns when the main OMP session's estimated used context reaches a configurable token threshold, showing one compact row below the editor.",
   "private": true,
   "omp": {
@@ -15,7 +15,7 @@
       },
       "thresholdTokens": {
         "type": "number",
-        "default": 250000,
+        "default": 272000,
         "min": 1,
         "max": 9007199254740991,
         "step": 1,
