@@ -52,7 +52,7 @@ A local source is any path starting with `./`, `~/`, or `/` that contains
 | [`hai-proxy-companion`](plugins/hai-proxy-companion) | Shows HAI Proxy spend estimates and context growth below the prompt. Stops omp cleanly with a cap-hit message when HAI returns `DAILY_CAP_EXCEEDED`. |
 | [`hai-jwt-retry`](plugins/hai-jwt-retry) | Retries the current turn when HAI Proxy returns an expired-JWT or invalid encrypted-content error. |
 | [`sse-stream-retry`](plugins/sse-stream-retry) | Auto-continues the current turn when the model stream aborts with an `Error while iterating over SSE stream` failure. Immediate-first backoff ladder (0, 1, 3, 5, 10s), resets on recovery, then gives up. |
-| [`qwen-worker`](plugins/qwen-worker) | Named local Qwen4 worker agent for bounded repository tasks. Pinned to `omlx/Qwen4-35B-A3B-UD-Q4_K_M` at high effort with an explicit built-in tool list; no MCP, memory, or advisor by default. The director policy is a separate host instruction file, not shipped by this plugin. |
+| [`qwen-worker`](plugins/qwen-worker) | Named local Qwen worker agent for bounded repository tasks. Uses a configurable `qwen` model role with an explicit built-in tool list; no MCP, memory, or advisor by default. Delegation guidance is a separate host instruction file, not shipped by this plugin. |
 
 > **Vim mode is now built into omp.** The `pi-vim` plugin has been retired. Enable it with `tui.vimMode: true` in `~/.omp/agent/config.yml`, or toggle **Vim Editing Mode** under Interaction > Input in `/settings`. See the [keybindings docs](https://github.com/can1357/oh-my-pi/blob/main/docs/keybindings.md#vim-editing-mode) for the full key reference.
 

@@ -127,7 +127,7 @@
     },
     {
       "name": "qwen-worker",
-      "description": "Named local Qwen4 worker agent for bounded repository tasks, pinned to omlx/Qwen4-35B-A3B-UD-Q4_K_M at high effort with built-in tools only and no MCP, memory, or advisor by default.",
+      "description": "Named local Qwen worker agent for bounded repository tasks. Uses a configurable qwen model role with an explicit built-in tool list and no MCP, memory, or advisor by default.",
       "source": "./qwen-worker",
       "category": "development",
       "homepage": "https://github.com/erikh3/omp-marketplace/tree/main/plugins/qwen-worker"
