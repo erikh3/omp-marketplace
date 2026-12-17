@@ -126,6 +126,13 @@
       "homepage": "https://github.com/erikh3/omp-marketplace/tree/main/plugins/sse-stream-retry"
     },
     {
+      "name": "gpt6-context-warning",
+      "description": "Warns when the main OMP session's estimated used context reaches a configurable token threshold. Shows one compact row below the editor and suggests /compact.",
+      "source": "./gpt6-context-warning",
+      "category": "productivity",
+      "homepage": "https://github.com/erikh3/omp-marketplace/tree/main/plugins/gpt6-context-warning"
+    },
+    {
       "name": "qwen-worker",
       "description": "Named local Qwen worker agent for bounded repository tasks. Uses a configurable qwen model role with an explicit built-in tool list and no MCP, memory, or advisor by default.",
       "source": "./qwen-worker",

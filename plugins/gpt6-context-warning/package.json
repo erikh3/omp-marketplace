@@ -1,0 +1,36 @@
+{
+  "name": "gpt6-context-warning",
+  "version": "0.1.2",
+  "description": "Warns when the main OMP session's estimated used context reaches a configurable token threshold, showing one compact row below the editor.",
+  "private": true,
+  "omp": {
+    "extensions": [
+      "./src/index.ts"
+    ],
+    "settings": {
+      "enabled": {
+        "type": "boolean",
+        "default": true,
+        "description": "Show the GPT-6 context warning row. Disabling clears the row and crossing state."
+      },
+      "thresholdTokens": {
+        "type": "number",
+        "default": 272000,
+        "min": 1,
+        "max": 9007199254740991,
+        "step": 1,
+        "description": "Warning trigger on OMP's estimated used context, in tokens. Positive safe integer, minimum 1, step 1."
+      }
+    }
+  },
+  "scripts": {
+    "test": "bun test --isolate",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@oh-my-pi/pi-coding-agent": "^19.4.9",
+    "@oh-my-pi/pi-tui": "^19.4.9",
+    "bun-types": "^1.4.2",
+    "typescript": "^7.0.2"
+  }
+}
