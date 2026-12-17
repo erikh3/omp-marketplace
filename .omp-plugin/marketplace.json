@@ -124,6 +124,13 @@
       "source": "./sse-stream-retry",
       "category": "productivity",
       "homepage": "https://github.com/erikh3/omp-marketplace/tree/main/plugins/sse-stream-retry"
+    },
+    {
+      "name": "qwen-worker",
+      "description": "Named local Qwen4 worker agent for bounded repository tasks, pinned to omlx/Qwen4-35B-A3B-UD-Q4_K_M at high effort with built-in tools only and no MCP, memory, or advisor by default.",
+      "source": "./qwen-worker",
+      "category": "development",
+      "homepage": "https://github.com/erikh3/omp-marketplace/tree/main/plugins/qwen-worker"
     }
   ]
 }

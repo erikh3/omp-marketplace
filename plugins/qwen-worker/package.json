@@ -1,0 +1,7 @@
+{
+  "name": "qwen-worker",
+  "version": "0.1.0",
+  "description": "Ships the named qwen-worker task agent for bounded repository tasks on locally hosted Qwen4, directed by a premium director.",
+  "private": true,
+  "omp": {}
+}
