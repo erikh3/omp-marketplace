@@ -110,3 +110,7 @@ The guard only sees tool calls made through the supported MCP tools or recognize
 ## Changes in 0.2.4
 
 - Mute the Blocked label and icon while preserving the green ON/Allowed and amber OFF colors.
+
+## Changes in 0.2.5
+
+- Port the status renderer to OMP 19's rows API.
