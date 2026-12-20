@@ -33,5 +33,6 @@ For catalog-only or marketplace-documentation changes, run `bun scripts/validate
 - Pin external Git sources to an exact Git commit SHA.
 - Update the root README when adding, removing, or renaming a catalog entry.
 - Update the nearest plugin README when behavior, configuration, or development commands change.
+- Committed `bun.lock` files must resolve packages from the official npm registry (`https://registry.npmjs.org`). Generate them with `bun install --registry https://registry.npmjs.org`, and do not commit lockfiles resolved from any other registry.
 - Use Conventional Commits. Use the plugin name as scope for plugin-specific changes.
 - Do not require inactive plugin directories to remain in the catalog. Retired and sample plugins may stay in the tree.
