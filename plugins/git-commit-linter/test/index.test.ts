@@ -385,14 +385,6 @@ describe("non-Bash tool_call events", () => {
 		expect(result).toBeUndefined();
 	});
 
-	it("passes through non-bash tool_result events without modification", () => {
-		const { handlers, ctx } = buildExtension();
-		const result = handlers.tool_result!(
-			makeReadToolResultEvent("id-1"),
-			ctx,
-		);
-		expect(result).toBeUndefined();
-	});
 });
 
 describe("commit-candidate dispatch", () => {
@@ -597,11 +589,11 @@ describe("fatal config error", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Broken repo config — allow + warning
+// Broken repo config — fail-closed
 // ---------------------------------------------------------------------------
 
 describe("broken repository config", () => {
-	it("allows Bash and stores pending warning", async () => {
+	it("blocks the commit when the repository config is broken", async () => {
 		mockAnalyzeResult = {
 			kind: "commits",
 			invocations: [makeInvocation()],
@@ -617,250 +609,17 @@ describe("broken repository config", () => {
 			error: new Error("commitlint config invalid"),
 		};
 
-		const { handlers, ctx, notifyCalls } = buildExtension();
-		const toolCallResult = await handlers.tool_call!(
+		const { handlers, ctx } = buildExtension();
+		const result = await handlers.tool_call!(
 			makeToolCallEvent("call-1", "git commit -m 'feat: add thing'"),
 			ctx,
 		);
-
-		// Bash must be allowed (no block).
-		expect(toolCallResult?.block).toBeUndefined();
-
-		// A notification should have been shown.
-		expect(notifyCalls.length).toBe(1);
-		expect(notifyCalls[0][1]).toBe("warning");
-	});
-
-	it("prepends warning to matching tool_result", async () => {
-		mockAnalyzeResult = {
-			kind: "commits",
-			invocations: [makeInvocation()],
-		};
-		mockConfigResult = {
-			kind: "broken-repository-config",
-			error: new Error("broken config"),
-		};
-
-		const { handlers, ctx } = buildExtension();
-		await handlers.tool_call!(
-			makeToolCallEvent("call-2", "git commit -m 'feat: x'"),
-			ctx,
-		);
-
-		const toolResultEvent = makeToolResultEvent("call-2", "Existing output");
-		const resultOverride = handlers.tool_result!(toolResultEvent, ctx);
-
-		expect(resultOverride?.content).toBeDefined();
-		const contentArr = resultOverride!.content!;
-		// First item is the prepended warning.
-		expect(contentArr[0].type).toBe("text");
-		const firstItem = contentArr[0];
-		if (firstItem.type !== "text") throw new Error("Expected text type");
-		expect(firstItem.text).toContain("Warning: commit linting was skipped");
-		// Warning must end with a newline to separate from the original bash output.
-		expect(firstItem.text).toMatch(/\n$/);
-		// Second item is the original output.
-		const secondItem = contentArr[1];
-		if (secondItem.type !== "text") throw new Error("Expected text type");
-		expect(secondItem.text).toBe("Existing output");
-	});
-
-	it("does not change isError on the tool_result", async () => {
-		mockAnalyzeResult = {
-			kind: "commits",
-			invocations: [makeInvocation()],
-		};
-		mockConfigResult = {
-			kind: "broken-repository-config",
-			error: new Error("broken config"),
-		};
-
-		const { handlers, ctx } = buildExtension();
-		await handlers.tool_call!(
-			makeToolCallEvent("call-3", "git commit -m 'feat: x'"),
-			ctx,
-		);
-
-		// Even with isError: true the override should not set isError.
-		const toolResultEvent = makeToolResultEvent("call-3", "Bash error", true);
-		const resultOverride = handlers.tool_result!(toolResultEvent, ctx);
-
-		// isError override is absent — the existing value is preserved by the middleware.
-		expect(resultOverride?.isError).toBeUndefined();
-	});
-
-	it("preserves original content for unrelated tool_result IDs", async () => {
-		mockAnalyzeResult = {
-			kind: "commits",
-			invocations: [makeInvocation()],
-		};
-		mockConfigResult = {
-			kind: "broken-repository-config",
-			error: new Error("broken config"),
-		};
-
-		const { handlers, ctx } = buildExtension();
-		await handlers.tool_call!(
-			makeToolCallEvent("call-4", "git commit -m 'feat: x'"),
-			ctx,
-		);
-
-		// tool_result for a different ID should be unchanged.
-		const unrelated = makeToolResultEvent("other-id", "Other result");
-		const result = handlers.tool_result!(unrelated, ctx);
-		expect(result).toBeUndefined();
+		expect(result?.block).toBe(true);
+		expect(result?.reason).toContain("Broken repository config");
+		expect(result?.reason).toContain("commitlint config invalid");
 	});
 });
 
-// ---------------------------------------------------------------------------
-// Concurrent IDs — independent warnings
-// ---------------------------------------------------------------------------
-
-describe("concurrent tool call IDs", () => {
-	it("stores independent warnings for concurrent calls", async () => {
-		// Both calls trigger broken-repository-config.
-		mockAnalyzeResult = {
-			kind: "commits",
-			invocations: [makeInvocation()],
-		};
-		mockConfigResult = {
-			kind: "broken-repository-config",
-			error: new Error("broken config"),
-		};
-
-		const { handlers, ctx } = buildExtension();
-
-		// Two concurrent tool_calls — fire both before consuming either result.
-		await handlers.tool_call!(
-			makeToolCallEvent("concurrent-A", "git commit -m 'feat: a'"),
-			ctx,
-		);
-		await handlers.tool_call!(
-			makeToolCallEvent("concurrent-B", "git commit -m 'feat: b'"),
-			ctx,
-		);
-
-		// Consume result for B first, then A.
-		const resultB = handlers.tool_result!(
-			makeToolResultEvent("concurrent-B", "Output B"),
-			ctx,
-		);
-		const resultA = handlers.tool_result!(
-			makeToolResultEvent("concurrent-A", "Output A"),
-			ctx,
-		);
-
-		// Both should carry their own prepended warnings.
-		expect(resultB?.content?.length).toBe(2);
-		expect((resultB!.content![1] as { text: string }).text).toBe("Output B");
-
-		expect(resultA?.content?.length).toBe(2);
-		expect((resultA!.content![1] as { text: string }).text).toBe("Output A");
-	});
-
-	it("does not cross-contaminate: consuming one ID leaves the other intact", async () => {
-		mockAnalyzeResult = {
-			kind: "commits",
-			invocations: [makeInvocation()],
-		};
-		mockConfigResult = {
-			kind: "broken-repository-config",
-			error: new Error("broken config"),
-		};
-
-		const { handlers, ctx } = buildExtension();
-
-		await handlers.tool_call!(
-			makeToolCallEvent("solo-A", "git commit -m 'feat: a'"),
-			ctx,
-		);
-		await handlers.tool_call!(
-			makeToolCallEvent("solo-B", "git commit -m 'feat: b'"),
-			ctx,
-		);
-
-		// Consume A.
-		handlers.tool_result!(makeToolResultEvent("solo-A", "A"), ctx);
-
-		// B should still have its warning.
-		const resultB = handlers.tool_result!(
-			makeToolResultEvent("solo-B", "B"),
-			ctx,
-		);
-		expect(resultB?.content?.length).toBe(2);
-	});
-});
-
-// ---------------------------------------------------------------------------
-// Middleware content preservation
-// ---------------------------------------------------------------------------
-
-describe("tool_result middleware content preservation", () => {
-	it("preserves all original content items when prepending warning", async () => {
-		mockAnalyzeResult = {
-			kind: "commits",
-			invocations: [makeInvocation()],
-		};
-		mockConfigResult = {
-			kind: "broken-repository-config",
-			error: new Error("broken config"),
-		};
-
-		const { handlers, ctx } = buildExtension();
-		await handlers.tool_call!(
-			makeToolCallEvent("multi-content", "git commit -m 'feat: x'"),
-			ctx,
-		);
-
-		// Fabricate a tool_result with multiple content items.
-		const multiResult: ToolResultEvent = {
-			type: "tool_result",
-			toolCallId: "multi-content",
-			toolName: "bash",
-			input: {},
-			content: [
-				{ type: "text", text: "line one" },
-				{ type: "text", text: "line two" },
-			],
-			isError: false,
-		} as unknown as ToolResultEvent;
-
-		const override = handlers.tool_result!(multiResult, ctx);
-
-		expect(override?.content?.length).toBe(3);
-		expect((override!.content![1] as { text: string }).text).toBe("line one");
-		expect((override!.content![2] as { text: string }).text).toBe("line two");
-	});
-});
-
-// ---------------------------------------------------------------------------
-// Error status preservation
-// ---------------------------------------------------------------------------
-
-describe("tool_result error status preservation", () => {
-	it("does not return an isError override for a valid commit", async () => {
-		mockAnalyzeResult = {
-			kind: "commits",
-			invocations: [makeInvocation()],
-		};
-		mockLintResult = {
-			repoRoot: "/repo",
-			invocation: makeInvocation(),
-			message: "feat: ok",
-			valid: true,
-			errors: [],
-			warnings: [],
-		};
-
-		const { handlers, ctx } = buildExtension();
-		// No tool_call needed — just confirm tool_result for unknown ID is untouched.
-		const result = handlers.tool_result!(
-			makeToolResultEvent("no-warning", "Success", false),
-			ctx,
-		);
-		expect(result).toBeUndefined();
-	});
-});
 
 // ---------------------------------------------------------------------------
 // Skip / outside-repository resolutions — pass-through
@@ -946,140 +705,6 @@ describe("compound commands", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// Expiry timer
-// ---------------------------------------------------------------------------
-
-describe("pending warning expiry", () => {
-	it("drops warning after timer fires and returns undefined on tool_result", async () => {
-		mockAnalyzeResult = {
-			kind: "commits",
-			invocations: [makeInvocation()],
-		};
-		mockConfigResult = {
-			kind: "broken-repository-config",
-			error: new Error("broken"),
-		};
-
-		const { handlers, ctx, advanceTimers } = buildExtension();
-		await handlers.tool_call!(
-			makeToolCallEvent("expiry-1", "git commit -m 'feat: x'"),
-			ctx,
-		);
-
-		// Fire all pending timers (simulates TTL expiry).
-		advanceTimers();
-
-		// tool_result arrives after expiry — warning should be gone.
-		const result = handlers.tool_result!(
-			makeToolResultEvent("expiry-1", "Output"),
-			ctx,
-		);
-		expect(result).toBeUndefined();
-	});
-
-	it("cancels timer when warning is consumed by tool_result", async () => {
-		mockAnalyzeResult = {
-			kind: "commits",
-			invocations: [makeInvocation()],
-		};
-		mockConfigResult = {
-			kind: "broken-repository-config",
-			error: new Error("broken"),
-		};
-
-		const { handlers, ctx, clearTimerCalls } = buildExtension();
-		await handlers.tool_call!(
-			makeToolCallEvent("timer-cancel-1", "git commit -m 'feat: x'"),
-			ctx,
-		);
-
-		// Consume the warning — should cancel the timer.
-		handlers.tool_result!(
-			makeToolResultEvent("timer-cancel-1", "Output"),
-			ctx,
-		);
-
-		// clearTimer should have been called once.
-		expect(clearTimerCalls.length).toBe(1);
-	});
-});
-
-// ---------------------------------------------------------------------------
-// session_shutdown
-// ---------------------------------------------------------------------------
-
-describe("session_shutdown", () => {
-	it("clears all pending timers and drains the map", async () => {
-		mockAnalyzeResult = {
-			kind: "commits",
-			invocations: [makeInvocation()],
-		};
-		mockConfigResult = {
-			kind: "broken-repository-config",
-			error: new Error("broken"),
-		};
-
-		const { handlers, ctx, clearTimerCalls } = buildExtension();
-
-		// Add multiple pending warnings.
-		await handlers.tool_call!(
-			makeToolCallEvent("sd-1", "git commit -m 'feat: a'"),
-			ctx,
-		);
-		await handlers.tool_call!(
-			makeToolCallEvent("sd-2", "git commit -m 'feat: b'"),
-			ctx,
-		);
-
-		// Fire shutdown.
-		handlers.session_shutdown!({ type: "session_shutdown" }, ctx);
-
-		// Both timers should have been cleared.
-		expect(clearTimerCalls.length).toBe(2);
-
-		// After shutdown, tool_result for either ID should return nothing.
-		const r1 = handlers.tool_result!(makeToolResultEvent("sd-1", "x"), ctx);
-		const r2 = handlers.tool_result!(makeToolResultEvent("sd-2", "y"), ctx);
-		expect(r1).toBeUndefined();
-		expect(r2).toBeUndefined();
-	});
-});
-
-// ---------------------------------------------------------------------------
-// Async warning delivery — no user_bash
-// ---------------------------------------------------------------------------
-
-describe("async warning behavior", () => {
-	it("stores warning synchronously during tool_call; delivers on tool_result", async () => {
-		// Verify that the warning is available between the async tool_call and the
-		// (later) tool_result without any additional round-trips.
-		mockAnalyzeResult = {
-			kind: "commits",
-			invocations: [makeInvocation()],
-		};
-		mockConfigResult = {
-			kind: "broken-repository-config",
-			error: new Error("broken"),
-		};
-
-		const { handlers, ctx } = buildExtension();
-
-		// Await the tool_call (async, but warning stored before it returns).
-		await handlers.tool_call!(
-			makeToolCallEvent("async-w-1", "git commit -m 'feat: x'"),
-			ctx,
-		);
-
-		// Deliver result — warning should already be present.
-		const override = handlers.tool_result!(
-			makeToolResultEvent("async-w-1", "Done"),
-			ctx,
-		);
-		expect(override?.content).toBeDefined();
-		expect(override!.content!.length).toBe(2);
-	});
-});
 
 // ---------------------------------------------------------------------------
 // No user_bash registration

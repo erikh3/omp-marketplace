@@ -303,21 +303,20 @@ describe("repository config — replaces plugin lint fields", () => {
 		expect(result.config.gitCommitLinter).toEqual({});
 	});
 
-	it("repo config JS file is detected (kind is ready)", async () => {
+	it("executable repo config is skipped and falls back to plugin defaults", async () => {
 		await writeFile(
 			join(repoDir, "commitlint.config.js"),
 			`export default { rules: { "header-max-length": [2, "always", 40] } };`,
 		);
 
 		const result = await loadConfig(repoDir);
-		// Verifies that the JS config file is detected via cosmiconfig so load()
-		// is called. @commitlint/load's rule extraction from ESM JS files in the
-		// Bun runtime has known limitations; what matters here is that detection
-		// works (kind is "ready", not "broken-repository-config").
 		expect(result.kind).toBe("ready");
+		if (result.kind !== "ready") return;
+		// Fallback conventional defaults, not the executable config's 40 limit.
+		expect(result.config.commitlint.rules["header-max-length"]).not.toEqual([2, "always", 40]);
 	});
 
-	it("broken repo config returns broken-repository-config (fail-open)", async () => {
+	it("broken repo config returns broken-repository-config (fail-closed)", async () => {
 		// Write a config that extends a non-existent package, causing load to throw.
 		await writeFile(
 			join(repoDir, ".commitlintrc.json"),

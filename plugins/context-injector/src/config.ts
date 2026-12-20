@@ -66,9 +66,9 @@ export function loadConfig(configPath: string): ContextInjectorConfig | null {
  * User:     ~/.omp/agent/context-injector.yml  (profile-aware via getAgentDir)
  */
 export function loadMergedConfig(cwd: string): ContextInjectorConfig {
-	const tryLoad = (configPath: string): ContextInjectorConfig["inject"] => {
+	const tryLoad = (configPath: string, scope: "project" | "user"): ContextInjectorConfig["inject"] => {
 		try {
-			return loadConfig(configPath)?.inject ?? [];
+			return (loadConfig(configPath)?.inject ?? []).map((entry) => ({ ...entry, scope }));
 		} catch (err) {
 			// Log and skip the invalid file rather than taking down both configs
 			console.warn(`context-injector: skipping invalid config at ${configPath}:`, err);
@@ -77,8 +77,8 @@ export function loadMergedConfig(cwd: string): ContextInjectorConfig {
 	};
 	return {
 		inject: [
-			...tryLoad(join(cwd, ".omp", CONFIG_FILE)),
-			...tryLoad(join(getAgentDir(), CONFIG_FILE)),
+			...tryLoad(join(cwd, ".omp", CONFIG_FILE), "project"),
+			...tryLoad(join(getAgentDir(), CONFIG_FILE), "user"),
 		],
 	};
 }

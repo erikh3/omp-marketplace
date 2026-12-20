@@ -23,6 +23,11 @@ Create `~/.omp/agent/context-injector.yml` for user-level (all projects) or
 `.omp/context-injector.yml` in a project root for project-level entries.
 Both are merged; project entries appear first.
 
+Project-scope file entries are confined to the repository root: each resolved
+path must sit inside the real repository root, and symlinks that escape it are
+rejected. User-scope entries are unchanged. Injected sections are also capped
+in aggregate at 2 MiB per turn; entries past the cap are skipped.
+
 **Injection order** matches config order exactly: entries are injected into the
 LLM context in the sequence they appear in the file. When both configs exist,
 all project entries precede all user entries.
@@ -133,3 +138,7 @@ injection decisions, final message stats). Tail today's omp log to see them:
 ```sh
 tail -f ~/.omp/logs/omp.$(date +%F).*.log
 ```
+
+## Changes in 0.2.0
+
+- Confine project-scope file entries to the repository root and cap total injected bytes at 2 MiB.
