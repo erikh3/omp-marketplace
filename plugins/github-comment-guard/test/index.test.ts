@@ -234,8 +234,10 @@ describe("github-comment-guard", () => {
 		fg: (color: string, text: string) => `<fg:${color}>${text}</fg>`,
 		bold: (text: string) => `**${text}**`,
 		bg: (color: string, text: string) => `<bg:${color}>${text}</bg>`,
-		cmd: { shield: "🛡" },
-		status: { disabled: "✗", success: "✓" },
+		symbols: {
+			icon: (name: string) => (name === "shield" ? "🛡" : ""),
+			symbol: (key: string) => (key === "status.disabled" ? "✗" : key === "status.success" ? "✓" : ""),
+		},
 	};
 
 	test("status renderer shows bordered card with background and padding when gate is on", () => {

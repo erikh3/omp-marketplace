@@ -69,6 +69,14 @@ For `0.x` plugins, use a minor bump for an incompatible change until the plugin 
 
 Catalog-only metadata corrections do not require local plugin version changes unless they alter the installed plugin or update behavior.
 
+## OMP version support
+
+Plugins track the latest OMP release. Each plugin carries its own
+`@oh-my-pi/*` range and its own `bun.lock`; there is no shared dependency.
+A bump is a per-plugin change that must pass that plugin's `test` and
+`typecheck` scripts. A plugin that genuinely cannot move to the latest
+release keeps its pin, with the reason documented in its README.
+
 ## Documentation
 
 Keep documentation close to its subject:
