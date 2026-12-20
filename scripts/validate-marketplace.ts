@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { basename, isAbsolute, relative, resolve } from "node:path";
 
 interface JsonObject {
@@ -79,6 +79,18 @@ function validateLocalPlugin(entry: JsonObject, source: string, location: string
 	}
 	const packageJson = readJson(packagePath, relative(repositoryRoot, packagePath));
 	if (!packageJson) return;
+	if (!existsSync(resolve(sourcePath, "README.md"))) {
+		fail(`${location}.source`, "local plugin must contain README.md");
+	}
+	if (!existsSync(resolve(sourcePath, "src"))) {
+		const entries = readdirSync(sourcePath).filter((entry) => entry !== "node_modules" && entry !== "package.json" && entry !== "README.md" && entry !== "bun.lock" && entry !== "tsconfig.json");
+		if (entries.length === 0) fail(`${location}.source`, "content-only plugin must contain content files");
+	} else {
+		const scripts = asObject(packageJson.scripts);
+		if (!scripts || typeof scripts.test !== "string") {
+			fail(`${relative(repositoryRoot, packagePath)}.scripts.test`, "plugin with a src/ directory must define a test script");
+		}
+	}
 
 	// Committed lockfiles must resolve packages only from the official npm
 	// registry. An empty resolved field means Bun's default registry.
@@ -125,7 +137,13 @@ function validateLocalPlugin(entry: JsonObject, source: string, location: string
 	}
 	for (const [index, extension] of omp.extensions.entries()) {
 		const extensionPath = resolve(sourcePath, extension);
-		if (!isInside(sourcePath, extensionPath) || !existsSync(extensionPath)) {
+		let insideReal = false;
+		try {
+			insideReal = isInside(realpathSync(sourcePath), realpathSync(extensionPath));
+		} catch {
+			insideReal = false;
+		}
+		if (!isInside(sourcePath, extensionPath) || !insideReal || !existsSync(extensionPath)) {
 			fail(`${relative(repositoryRoot, packagePath)}.omp.extensions[${index}]`, `does not resolve to a file inside the plugin: ${extension}`);
 		}
 	}
@@ -181,7 +199,7 @@ if (catalog) {
 			if (name) {
 				if (names.has(name)) fail(`${location}.name`, `duplicate plugin name: ${name}`);
 				names.add(name);
-				if (!readme.includes(`\`${name}\``)) fail(`${location}.name`, "active plugin is missing from README.md");
+				if (typeof entry.source === "string" && !readme.includes(`[\`${name}\`](plugins/${name})`)) fail(`${location}.name`, "active plugin is missing a root README row and link target");
 			}
 
 			if (typeof entry.source === "string") validateLocalPlugin(entry, entry.source, location, pluginRoot);

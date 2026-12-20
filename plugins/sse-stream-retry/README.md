@@ -16,7 +16,7 @@ Retries escalate, then stop:
 | 4 | 5s |
 | 5 | 10s |
 
-After the fifth consecutive abort it gives up and reports the failure instead of looping. Any recovered (non-error) turn restarts the sequence from the beginning, so an isolated abort later in the session gets the full immediate-first ladder again.
+It retries five times, then gives up on the sixth consecutive abort and reports the failure instead of looping. Any recovered (non-error) turn restarts the sequence from the beginning, so an isolated abort later in the session gets the full immediate-first ladder again.
 
 ## Configuration
 
