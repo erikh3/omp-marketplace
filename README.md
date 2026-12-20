@@ -55,8 +55,6 @@ A local source is any path starting with `./`, `~/`, or `/` that contains
 | [`gpt6-context-warning`](plugins/gpt6-context-warning) | Warns when the main OMP session's estimated used context reaches a configurable token threshold. Shows one compact row below the editor and suggests `/compact`. |
 | [`qwen-worker`](plugins/qwen-worker) | Named local Qwen worker agent for bounded repository tasks. Uses a configurable `qwen` model role with an explicit built-in tool list; no MCP, memory, or advisor by default. Delegation guidance is a separate host instruction file, not shipped by this plugin. |
 
-> **Vim mode is now built into omp.** The `pi-vim` plugin has been retired. Enable it with `tui.vimMode: true` in `~/.omp/agent/config.yml`, or toggle **Vim Editing Mode** under Interaction > Input in `/settings`. See the [keybindings docs](https://github.com/can1357/oh-my-pi/blob/main/docs/keybindings.md#vim-editing-mode) for the full key reference.
-
 ## Install a plugin
 
 Pick a plugin from the table above and install it by `name@erikh3-omp-marketplace`:
