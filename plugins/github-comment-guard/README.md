@@ -119,6 +119,3 @@ The guard only sees tool calls made through the supported MCP tools or recognize
 
 - Call `gh` with an argument array and pass `GH_HOST` through `env`, validate repo and comment ID, fail closed on author lookup failure, and block Bash review creation.
 
-## OMP version note
-
-This plugin stays on `@oh-my-pi/pi-coding-agent` `^19.1.1`; the 19.8.6 typecheck fails because `ExtensionTheme.cmd` was removed.
