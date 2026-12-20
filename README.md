@@ -100,3 +100,16 @@ commands (typecheck, etc.).
 
 For the full command set (scopes, upgrade, enable/disable, uninstall), see the
 [omp marketplace docs](https://github.com/can1357/oh-my-pi/blob/main/docs/marketplace.md).
+
+### Plugin development dependencies
+
+Each plugin has its own `bun.lock`. Public contributors install with the public
+registry, from the plugin directory:
+
+```sh
+bun install --registry https://registry.npmjs.org
+```
+
+On this host, the SAP mirror is used only through an explicit `--registry` flag
+with the mirror URL from `~/.npmrc`, never through a committed `.npmrc` or
+`bunfig.toml`. Committed lockfiles are generated against the public registry.
