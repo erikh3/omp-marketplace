@@ -8,6 +8,8 @@ export interface CompanionConfig {
 	monthlyBudgetEur: number;
 	warningPercentages: readonly number[];
 	contextGrowthWarningTokens: number;
+	/** EUR per USD. Unset means display estimates in USD and skip EUR budget comparisons. */
+	usdToEurRate?: number;
 }
 
 export const DEFAULT_CONFIG: CompanionConfig = {
@@ -41,6 +43,7 @@ export function parseWarningPercentages(value: unknown): readonly number[] {
 
 export async function loadConfig(cwd: string = process.cwd()): Promise<CompanionConfig> {
 	const settings = await getPluginSettings("hai-proxy-companion", cwd);
+	const usdToEurRate = settings["usdToEurRate"];
 	return {
 		enabled: settings["enabled"] !== false,
 		proxyHost: typeof settings["proxyHost"] === "string" && settings["proxyHost"].length > 0 ? settings["proxyHost"] : DEFAULT_CONFIG.proxyHost,
@@ -49,5 +52,6 @@ export async function loadConfig(cwd: string = process.cwd()): Promise<Companion
 		monthlyBudgetEur: positiveNumber(settings["monthlyBudgetEur"], DEFAULT_CONFIG.monthlyBudgetEur),
 		warningPercentages: parseWarningPercentages(settings["warningPercentages"]),
 		contextGrowthWarningTokens: positiveNumber(settings["contextGrowthWarningTokens"], DEFAULT_CONFIG.contextGrowthWarningTokens),
+		...(typeof usdToEurRate === "number" && Number.isFinite(usdToEurRate) && usdToEurRate > 0 ? { usdToEurRate } : {}),
 	};
 }

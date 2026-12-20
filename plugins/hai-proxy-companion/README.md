@@ -51,3 +51,7 @@ The companion adds that baseline to its local estimate until UTC day or month ro
 ## Changes in 0.2.0
 
 - `warningPercentages` is a string setting with JSON parsing; legacy array overrides still work. Reload settings on `session_switch`, resetting session estimate, context baseline, and warning thresholds while keeping the shared ledger.
+
+## Changes in 0.3.0
+
+- Catalog model rates are USD per million tokens, so estimates convert to EUR only when `usdToEurRate` is set. Without a rate the widget shows USD and skips EUR budget comparisons. Long-context rate cards apply to the whole request when prompt input (including cache tokens) meets the threshold.

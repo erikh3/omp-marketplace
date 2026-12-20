@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 
 import { DEFAULT_CONFIG } from "../src/config.ts";
 import { currentUtcPeriod, emptyLedger, loadLedger, rollLedger, saveLedger, updateLedger } from "../src/ledger.ts";
-import { estimateCostEur, isDailyCapError, isHaiModel } from "../src/usage.ts";
+import { estimateCostEur, estimateCostUsd, isDailyCapError, isHaiModel, parseCostRatesForUsage } from "../src/usage.ts";
 
 const temporaryDirectories: string[] = [];
 
@@ -16,6 +16,25 @@ afterEach(() => {
 describe("hai-proxy-companion usage", () => {
 	test("prices final token usage with configured per-million rates", () => {
 		expect(estimateCostEur({ inputTokens: 1_000_000, outputTokens: 1_000_000, cacheReadTokens: 1_000_000, cacheWriteTokens: 1_000_000 }, { input: 1, output: 2, cacheRead: 0.1, cacheWrite: 1.25 })).toBe(4.35);
+	});
+
+	test("uses base rates at or below the long-context threshold", () => {
+		const cost = { input: 1, output: 2, cacheRead: 0.1, cacheWrite: 1.25, longContext: { inputThreshold: 272_000, input: 2, output: 4, cacheRead: 0.2, cacheWrite: 2.5 } };
+		const usage = { inputTokens: 272_000, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
+		expect(parseCostRatesForUsage(cost, usage)).toEqual({ input: 1, output: 2, cacheRead: 0.1, cacheWrite: 1.25 });
+	});
+
+	test("uses long-context rates above the threshold, counting cache tokens in prompt input", () => {
+		const cost = { input: 1, output: 2, cacheRead: 0.1, cacheWrite: 1.25, longContext: { inputThreshold: 272_000, input: 2, output: 4, cacheRead: 0.2, cacheWrite: 2.5 } };
+		const usage = { inputTokens: 200_000, outputTokens: 0, cacheReadTokens: 100_000, cacheWriteTokens: 0 };
+		const rates = parseCostRatesForUsage(cost, usage);
+		expect(rates).toEqual({ input: 2, output: 4, cacheRead: 0.2, cacheWrite: 2.5 });
+		expect(estimateCostUsd(usage, rates!)).toBeCloseTo(2 * 0.2 + 0.2 * 0.1);
+	});
+
+	test("respects inputThresholdInclusive at the exact threshold", () => {
+		const cost = { input: 1, output: 2, cacheRead: 0.1, cacheWrite: 1.25, longContext: { inputThreshold: 100, inputThresholdInclusive: true, input: 2, output: 4, cacheRead: 0.2, cacheWrite: 2.5 } };
+		expect(parseCostRatesForUsage(cost, { inputTokens: 100, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 })?.input).toBe(2);
 	});
 
 	test("recognizes a HAI daily cap error", () => {
