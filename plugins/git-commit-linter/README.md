@@ -283,3 +283,7 @@ bun run typecheck
 - No automatic message correction. Block means block.
 - No Git hook installation.
 - No TTSR rules or `user_bash` handler.
+
+## OMP version note
+
+This plugin stays on `@oh-my-pi/pi-coding-agent` `^18.1.14` until its OMP 19 port lands; the 19.8.6 typecheck fails on the current source.

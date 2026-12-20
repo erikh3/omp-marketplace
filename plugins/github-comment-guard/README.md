@@ -110,3 +110,7 @@ The guard only sees tool calls made through the supported MCP tools or recognize
 ## Changes in 0.2.4
 
 - Mute the Blocked label and icon while preserving the green ON/Allowed and amber OFF colors.
+
+## OMP version note
+
+This plugin stays on `@oh-my-pi/pi-coding-agent` `^18.1.14` until its OMP 19 port lands; the 19.8.6 typecheck fails on the removed `Box` and `pi.Text` APIs.

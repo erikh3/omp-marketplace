@@ -67,3 +67,7 @@ bun scripts/validate-marketplace.ts
 ```
 
 Restart OMP, exercise disabled calls, enable and queue messages, then turn notifications off during synthesis and playback. Verify that subagents cannot see the tool and a resumed session starts disabled. See the [plugin specification](../../docs/specs/speak-notifications-specification.md) for the complete contract.
+
+## OMP version note
+
+This plugin stays on the exact `@oh-my-pi/pi-coding-agent` `18.16.0` pin; the 19.8.6 typecheck fails on the removed `pi.Text` API.

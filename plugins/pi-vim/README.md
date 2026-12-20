@@ -272,3 +272,7 @@ an OS-clipboard mirror, `u` / `Ctrl+r` undo/redo, `.` repeat, `J`/`gJ`,
 implemented: named registers, macros, and search (`/`, `n`). See
 [`lajarre/pi-vim`](https://github.com/lajarre/pi-vim) (upstream Pi) for the
 full-featured equivalent this borrows its motion logic from.
+
+## OMP version note
+
+This plugin stays on `@oh-my-pi/*` `^18.1.14`; it is retired and slated for removal, so it is not bumped to 19.8.6.

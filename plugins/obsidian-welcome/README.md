@@ -47,3 +47,7 @@ bun run demo
 ```
 
 The generator renders the real welcome component into deterministic SVG frames and uses ImageMagick to create `assets/welcome.gif`. It does not record the desktop or require manual capture.
+
+## OMP version note
+
+This plugin stays on `@oh-my-pi/*` `^18.1.14` until its OMP 19 port lands; the 19.8.6 typecheck fails on the removed pi-tui exports.
