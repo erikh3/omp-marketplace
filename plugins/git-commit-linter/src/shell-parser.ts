@@ -67,6 +67,8 @@ export interface SimpleCommand {
 	 * always block when a commit is detected.
 	 */
 	readonly hasHeredocInput: boolean;
+	/** File targets written by `>` / `>>` redirections in this command. */
+	readonly outputRedirectionTargets: readonly string[];
 }
 
 /**
@@ -151,6 +153,7 @@ class CommandSplitter {
 	private tokens: ShellToken[] = [];
 	private hasInputRedir = false;
 	private hasHeredocInput = false;
+	private outputTargets: string[] = [];
 
 	// All finished simple commands
 	private commands: SimpleCommand[] = [];
@@ -673,14 +676,20 @@ class CommandSplitter {
 
 		// Output: >> >>|
 		if (opCh === ">") {
+			const isFdDup = next === "&";
 			if (next === ">") i++; // >>
 			else if (next === "&") i++; // >&
 			else if (next === "|") i++; // >|
 			// skip whitespace after operator
 			while (i < len && (src[i] === " " || src[i] === "\t")) i++;
 			this.pos = i;
+			const targetStart = this.pos;
 			// Consume the redirection target word
 			this.consumeRedirTarget();
+			if (!isFdDup) {
+				const target = src.slice(targetStart, this.pos).replace(/^["']|["']$/g, "");
+				if (target) this.outputTargets.push(target);
+			}
 			return { isInput: false, isHeredoc: false, isHereString: false };
 		}
 
@@ -865,11 +874,13 @@ class CommandSplitter {
 			tokens: [...this.tokens],
 			hasInputRedirection: this.hasInputRedir,
 			hasHeredocInput: this.hasHeredocInput,
+			outputRedirectionTargets: [...this.outputTargets],
 		});
 
 		this.tokens = [];
 		this.hasInputRedir = false;
 		this.hasHeredocInput = false;
+		this.outputTargets = [];
 	}
 }
 

@@ -18,6 +18,7 @@
  */
 
 import { splitCommands } from "./shell-parser.ts";
+import { resolve } from "node:path";
 import type { ShellToken, SimpleCommand } from "./shell-parser.ts";
 import type {
 	ShellAnalysis,
@@ -68,8 +69,12 @@ export function analyzeCommand(rawCommand: string, baseCwd: string): ShellAnalys
 
 	const invocations: CommitInvocation[] = [];
 	let cwd = baseCwd;
+	const writtenPaths = new Set<string>();
 
 	for (const cmd of splitResult.commands) {
+		for (const target of cmd.outputRedirectionTargets) {
+			writtenPaths.add(resolve(cwd, target));
+		}
 		const result = analyzeSimpleCommand(cmd, cwd);
 
 		if (result.kind === "blocked") {
@@ -77,6 +82,15 @@ export function analyzeCommand(rawCommand: string, baseCwd: string): ShellAnalys
 		}
 
 		if (result.kind === "commit") {
+			if (result.invocation.messageSource.kind === "file") {
+				const filePath = resolve(result.invocation.effectiveCwd, result.invocation.messageSource.path);
+				if (writtenPaths.has(filePath)) {
+					return {
+						kind: "blocked",
+						reason: `commit message file ${filePath} is written earlier in the same Bash call; -F source is not statically resolvable`,
+					};
+				}
+			}
 			invocations.push(result.invocation);
 		} else if (result.kind === "cd") {
 			// Track static cd changes; dynamic cd already returned blocked.
@@ -172,8 +186,19 @@ function analyzeSimpleCommand(cmd: SimpleCommand, cwd: string): CommandResult {
 	}
 
 	if (idx >= cmd.tokens.length) return { kind: "other" };
+	// `command` wrapper: analyze the wrapped command as if it were direct.
+	if (cmd.tokens[idx]!.value === "command" && !cmd.tokens[idx]!.hasExpansion) {
+		idx++;
+		if (idx >= cmd.tokens.length) return { kind: "other" };
+	}
+	// Block repository-redirecting environment assignments.
+	if ((leadingAssignments.get("GIT_DIR") ?? "").trim() !== "" || (leadingAssignments.get("GIT_WORK_TREE") ?? "").trim() !== "") {
+		return blocked(
+			"GIT_DIR/GIT_WORK_TREE environment assignment redirects the effective repository and cannot be resolved statically",
+			"expansion-in-cwd",
+		);
+	}
 	const commandTok = cmd.tokens[idx]!;
-
 	// -----------------------------------------------------------------
 	// Indirect wrappers: bash -c, sh -c, eval, xargs, find, etc.
 	// -----------------------------------------------------------------
@@ -278,7 +303,7 @@ function analyzeSimpleCommand(cmd: SimpleCommand, cwd: string): CommandResult {
 	// -----------------------------------------------------------------
 	// Parse git commit options
 	// -----------------------------------------------------------------
-	const commitResult = parseCommitOptions(cmd.tokens, idx);
+	const commitResult = parseCommitOptions(cmd.tokens, idx, leadingAssignments);
 	if (commitResult.kind === "blocked") return commitResult;
 
 	const { commitOptions, messageSource, cleanupOverride, isGeneratedMessage } = commitResult;
@@ -600,8 +625,13 @@ const CLUSTER_VALUE_FLAGS: Record<string, true> = {
 	m: true, F: true, C: true, c: true,
 };
 
-function parseCommitOptions(tokens: readonly ShellToken[], startIdx: number): CommitParseResult {
+function parseCommitOptions(tokens: readonly ShellToken[], startIdx: number, envAssignments: ReadonlyMap<string, string> = new Map()): CommitParseResult {
 	let idx = startIdx;
+	const editorNonInteractive = ["GIT_EDITOR", "EDITOR", "VISUAL"].some((name) => {
+		const value = envAssignments.get(name);
+		return value === "true" || value === ":";
+	});
+	const blockEditor = (what: string) => blocked(`${what} may open an editor; set GIT_EDITOR=true for a non-interactive editor`, "editor-bound-unresolvable");
 
 	// Message source fields — we allow multiple -m paragraphs but block other combinations.
 	const mParagraphs: string[] = [];
@@ -751,6 +781,9 @@ function parseCommitOptions(tokens: readonly ShellToken[], startIdx: number): Co
 		}
 
 		// -c and variants (--reedit-message)
+		if (!editorNonInteractive && !tok.hasExpansion && (val.startsWith("-c") && val.length > 2 || val === "-c" || val.startsWith("--reedit-message"))) {
+			return blockEditor("-c / --reedit-message");
+		}
 		if (!tok.hasExpansion && val.startsWith("-c") && val.length > 2) {
 			reeditRevision = val.slice(2);
 			sourcesFound.push("reedit");
@@ -960,6 +993,7 @@ function parseCommitOptions(tokens: readonly ShellToken[], startIdx: number): Co
 						continue;
 					}
 					if (terminal === "c") {
+						if (!editorNonInteractive) return blockEditor("clustered -c");
 						if (attached.length > 0) {
 							reeditRevision = attached;
 							sourcesFound.push("reedit");
@@ -997,12 +1031,22 @@ function parseCommitOptions(tokens: readonly ShellToken[], startIdx: number): Co
 					"unknown-commit-option",
 				);
 			}
-			// Unknown short flags — skip (may be tolerated flags we haven't listed)
+			if (val === "-e" && !editorNonInteractive) return blockEditor("-e");
+			// Unknown short flags may open an editor; block unless tolerated.
+			if (!CLUSTER_TOLERATED_SHORT[val.slice(1)] && val.length === 2) {
+				return blocked(
+					`unknown git commit option: ${val}`,
+					"unknown-commit-option",
+				);
+			}
 			idx++;
 			continue;
 		}
 
-		// Positional — pathspec, skip
+		// Positional — pathspec, skip (expansion may hide a nested command).
+		if (tok.hasExpansion) {
+			return blocked("expansion in commit pathspec: cannot determine statically", "expansion-in-message");
+		}
 		idx++;
 	}
 

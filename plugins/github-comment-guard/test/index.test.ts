@@ -15,7 +15,7 @@ function makeApi(
 	const renderers = new Map<string, (message: unknown, _options: unknown, theme: unknown) => { render: () => string[] }>();
 	const messages: { customType: string; content: string; details?: { gateEnabled: boolean } }[] = [];
 	const exec = mock(async (_command: string, args: string[]) => {
-		if (args[1]?.includes("/pulls/comments/")) {
+		if (args.some((arg) => arg.includes("/pulls/comments/"))) {
 			return { code: 0, stdout: JSON.stringify({ user: { login: author.login } }), stderr: "" };
 		}
 		return { code: 0, stdout: JSON.stringify({ type: author.type }), stderr: "" };
@@ -58,7 +58,7 @@ describe("github-comment-guard", () => {
 
 		expect(result).toEqual(expect.objectContaining({ block: true }));
 		expect(exec).toHaveBeenCalledTimes(2);
-		expect(exec.mock.calls[0]?.[1]?.[1]).toContain("/repos/owner/repo/pulls/comments/42");
+		expect(exec.mock.calls[0]?.[1]?.[3]).toContain("/repos/owner/repo/pulls/comments/42");
 	});
 
 	test("uses the enterprise host for MCP author lookup", async () => {
@@ -68,7 +68,7 @@ describe("github-comment-guard", () => {
 			{ owner: "owner", repo: "repo", pullNumber: 7, commentId: 42, body: "reply" },
 		));
 
-		expect(exec.mock.calls[0]?.[1]?.[1]).toStartWith("GH_HOST=github.tools.sap");
+		expect(exec.mock.calls[0]?.[1]?.[0]).toStartWith("GH_HOST=github.tools.sap");
 	});
 
 	test("allows a bot reply using the current MCP schema", async () => {
@@ -274,5 +274,53 @@ describe("github-comment-guard", () => {
 		if (!renderer) throw new Error("state renderer was not registered");
 		expect(renderer({ details: { gateEnabled: true } }, {}, fakeTheme).render()[0]).toContain("GitHub gate on.");
 		expect(renderer({ details: { gateEnabled: false } }, {}, fakeTheme).render()[0]).toContain("GitHub gate off.");
+	});
+
+	test("blocks quote injection in repo", async () => {
+		const { handler, exec } = makeApi({ login: "octocat", type: "User" });
+		const result = await handler(event(
+			"mcp__tools_github_mcp__add_reply_to_pull_request_comment",
+			{ owner: "owner'; rm -rf / #", repo: "repo", commentId: 42, body: "reply" },
+		));
+		expect(result).toEqual(expect.objectContaining({ block: true }));
+		expect(exec).not.toHaveBeenCalled();
+	});
+
+	test("blocks non-numeric comment ID", async () => {
+		const { handler, exec } = makeApi({ login: "octocat", type: "User" });
+		const result = await handler(event(
+			"mcp__tools_github_mcp__add_reply_to_pull_request_comment",
+			{ owner: "owner", repo: "repo", commentId: "42; evil", body: "reply" },
+		));
+		expect(result).toEqual(expect.objectContaining({ block: true }));
+		expect(exec).not.toHaveBeenCalled();
+	});
+
+	test("blocks when author lookup fails", async () => {
+		const { handler, exec } = makeApi({ login: "octocat", type: "User" });
+		(exec as unknown as { mockImplementation: (fn: () => Promise<unknown>) => void }).mockImplementation(async () => ({ code: 1, stdout: "", stderr: "fail" }));
+		const result = await handler(event(
+			"mcp__tools_github_mcp__add_reply_to_pull_request_comment",
+			{ owner: "owner", repo: "repo", commentId: 42, body: "reply" },
+		));
+		expect(result).toEqual(expect.objectContaining({ block: true, reason: expect.stringContaining("lookup failed") }));
+	});
+
+	test("blocks gh pr review in Bash", async () => {
+		const { handler } = makeApi({ login: "octocat", type: "User" });
+		const result = await handler(event("bash", { command: "gh pr review 7 --approve" }));
+		expect(result).toEqual(expect.objectContaining({ block: true }));
+	});
+
+	test("blocks POST to /pulls/<n>/reviews in Bash", async () => {
+		const { handler } = makeApi({ login: "octocat", type: "User" });
+		const result = await handler(event("bash", { command: "gh api /repos/owner/repo/pulls/7/reviews --method POST -f event=APPROVE" }));
+		expect(result).toEqual(expect.objectContaining({ block: true }));
+	});
+
+	test("allows read-only review listing in Bash", async () => {
+		const { handler } = makeApi({ login: "octocat", type: "User" });
+		const result = await handler(event("bash", { command: "gh api /repos/owner/repo/pulls/7/reviews" }));
+		expect(result).toBeUndefined();
 	});
 });

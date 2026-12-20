@@ -88,6 +88,18 @@ function saveState(state: GateState): void {
 
 // ─── GitHub API helpers ───────────────────────────────────────────────────────
 
+/** Repository must be owner/repo with no shell metacharacters. */
+export function isValidRepo(repo: string): boolean {
+  return /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo);
+}
+
+/** Comment ID must be numeric. */
+export function isValidCommentId(commentId: number | string): boolean {
+  return typeof commentId === "number"
+    ? Number.isInteger(commentId) && commentId >= 0
+    : /^\d+$/.test(commentId);
+}
+
 /** Resolves the author login of a GitHub pull request review comment by its ID. */
 async function getCommentAuthor(
   pi: ExtensionAPI,
@@ -95,11 +107,10 @@ async function getCommentAuthor(
   commentId: number | string,
   host: string,
 ): Promise<string | null> {
+  if (!isValidRepo(repo) || !isValidCommentId(commentId)) return null;
   try {
     const apiPath = `/repos/${repo}/pulls/comments/${commentId}`;
-    const ghCmd = `GH_HOST=${host} gh api '${apiPath}'`;
-
-    const result = await pi.exec("bash", ["-c", ghCmd]);
+    const result = await pi.exec("env", [`GH_HOST=${host}`, "gh", "api", apiPath]);
     if (result.code !== 0) return null;
 
     const data = JSON.parse(result.stdout) as unknown;
@@ -128,9 +139,7 @@ async function isBotLogin(
 ): Promise<boolean> {
   if (login.endsWith("[bot]")) return true;
   try {
-    const ghCmd = `GH_HOST=${host} gh api '/users/${encodeURIComponent(login)}'`;
-
-    const result = await pi.exec("bash", ["-c", ghCmd]);
+    const result = await pi.exec("env", [`GH_HOST=${host}`, "gh", "api", `/users/${encodeURIComponent(login)}`]);
     if (result.code !== 0) return false;
 
     const data = JSON.parse(result.stdout) as unknown;
@@ -193,6 +202,15 @@ function parseBashCommentReply(command: string): {
   };
 }
 
+/** Detect Bash review creation or submission: `gh pr review` or a POST to /pulls/<n>/reviews. */
+export function isBashReviewCreation(command: string): boolean {
+  if (/\bgh\s+pr\s+review\b/.test(command)) return true;
+  if (!/\/pulls\/\d+\/reviews\b/.test(command)) return false;
+  const explicitlyPosts = /(?:--method|-X)\s+["']?POST\b/i.test(command);
+  const implicitlyPosts = /(?:^|\s)(?:-f|-F|--field|--raw-field)(?:\s|=)/.test(command);
+  return explicitlyPosts || implicitlyPosts;
+}
+
 function blockNewReview(): { block: true; reason: string } {
   return {
     block: true,
@@ -223,13 +241,25 @@ async function checkAndBlock(
         "github-comment-guard: could not determine the original comment ID to verify the author. Use /github-comment-gate off to disable the gate.",
     };
   }
+  if (!isValidRepo(repo) || !isValidCommentId(commentId)) {
+    pi.logger.warn(`github-comment-guard: blocked, invalid repo or comment ID: ${repo}#${commentId}`);
+    return {
+      block: true,
+      reason:
+        "github-comment-guard: invalid repository or comment ID. Use /github-comment-gate off to disable the gate.",
+    };
+  }
 
   const authorLogin = await getCommentAuthor(pi, repo, commentId, host);
   if (authorLogin === null) {
     pi.logger.warn(
-      `github-comment-guard: could not resolve comment author for ${repo}#${commentId}; allowing`,
+      `github-comment-guard: could not resolve comment author for ${repo}#${commentId}; blocking`,
     );
-    return undefined;
+    return {
+      block: true,
+      reason:
+        "github-comment-guard: comment author lookup failed. The bot-comment-only gate is active. Use /github-comment-gate off to disable.",
+    };
   }
 
   const isBot = await isBotLogin(pi, authorLogin, host);
@@ -346,6 +376,10 @@ export default async function commentGuard(
     if (event.toolName === "bash") {
       const command = (event.input as Record<string, unknown>)["command"];
       if (typeof command !== "string") return;
+      if (isBashReviewCreation(command)) {
+        pi.logger.info("github-comment-guard: blocked Bash review creation");
+        return blockNewReview();
+      }
       const replyInfo = parseBashCommentReply(command);
       if (!replyInfo) return;
       return checkAndBlock(pi, replyInfo.repo, replyInfo.commentId, replyInfo.host);

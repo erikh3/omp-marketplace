@@ -22,6 +22,8 @@ export interface InjectionEntry {
 	label?: string;
 	once?: boolean;
 	display?: boolean;
+	/** Origin config: project entries are confined to the repository root. */
+	scope?: "project" | "user";
 }
 
 export interface ContextInjectorConfig {
