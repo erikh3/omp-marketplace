@@ -28,6 +28,9 @@ Local catalog entries use a relative source under `plugins/`. For each active lo
 - add or update the root README row when the catalog name or description changes
 - document behavior, configuration, development commands, and important boundaries in the plugin README
 
+
+- a committed `bun.lock` must resolve packages only from the official npm registry (`registry.npmjs.org`); regenerate lockfiles with `bun install --registry https://registry.npmjs.org`
+
 Directories under `plugins/` need not be active catalog entries. Samples, retired plugins, and locally retained sources may remain unlisted.
 
 ## External plugins

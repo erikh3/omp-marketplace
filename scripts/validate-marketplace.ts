@@ -12,6 +12,7 @@ const namePattern = /^[a-z0-9](?:[a-z0-9.-]{0,62}[a-z0-9])?$/;
 const semverPattern = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const gitShaPattern = /^[0-9a-f]{40}$/i;
 const spdxPattern = /^[A-Za-z0-9][A-Za-z0-9-.+]*(?:\s+(?:AND|OR)\s+[A-Za-z0-9][A-Za-z0-9-.+]*)*$/;
+const OFFICIAL_NPM_REGISTRY = "https://registry.npmjs.org/";
 const externalSourceTypes: Record<string, true> = {
 	github: true,
 	url: true,
@@ -78,6 +79,28 @@ function validateLocalPlugin(entry: JsonObject, source: string, location: string
 	}
 	const packageJson = readJson(packagePath, relative(repositoryRoot, packagePath));
 	if (!packageJson) return;
+
+	// Committed lockfiles must resolve packages only from the official npm
+	// registry. An empty resolved field means Bun's default registry.
+	const lockPath = resolve(sourcePath, "bun.lock");
+	if (existsSync(lockPath)) {
+		let lockfile: JsonObject | undefined;
+		try {
+			// bun.lock uses Bun's text lockfile format: JSON with trailing commas.
+			lockfile = JSON.parse(readFileSync(lockPath, "utf8").replace(/,(\s*[}\]])/g, "$1")) as JsonObject;
+		} catch {
+			fail(`${relative(repositoryRoot, lockPath)}`, "bun.lock is not valid JSON");
+		}
+		const packages = asObject(lockfile?.packages);
+		if (packages) {
+			for (const [name, tuple] of Object.entries(packages)) {
+				const resolved = Array.isArray(tuple) ? tuple[1] : undefined;
+				if (typeof resolved === "string" && resolved !== "" && !resolved.startsWith(OFFICIAL_NPM_REGISTRY)) {
+					fail(`${relative(repositoryRoot, lockPath)}.packages[${name}]`, "resolved URL must use the official npm registry");
+				}
+			}
+		}
+	}
 
 	const catalogName = requireString(entry, "name", location);
 	const packageName = requireString(packageJson, "name", relative(repositoryRoot, packagePath));
