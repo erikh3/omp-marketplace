@@ -8,6 +8,8 @@ export interface CompanionConfig {
 	monthlyBudgetEur: number;
 	warningPercentages: readonly number[];
 	contextGrowthWarningTokens: number;
+	/** EUR per USD. Unset means display estimates in USD and skip EUR budget comparisons. */
+	usdToEurRate?: number;
 }
 
 export const DEFAULT_CONFIG: CompanionConfig = {
@@ -24,21 +26,32 @@ function positiveNumber(value: unknown, fallback: number): number {
 	return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
 }
 
-function percentages(value: unknown): readonly number[] {
-	if (!Array.isArray(value)) return DEFAULT_CONFIG.warningPercentages;
-	const valid = value.filter((entry): entry is number => typeof entry === "number" && entry > 0 && entry < 100);
+/** Parse warning percentages from the string setting form or a legacy array override. */
+export function parseWarningPercentages(value: unknown): readonly number[] {
+	let raw: unknown = value;
+	if (typeof value === "string") {
+		try {
+			raw = JSON.parse(value) as unknown;
+		} catch {
+			return DEFAULT_CONFIG.warningPercentages;
+		}
+	}
+	if (!Array.isArray(raw)) return DEFAULT_CONFIG.warningPercentages;
+	const valid = raw.filter((entry): entry is number => typeof entry === "number" && entry > 0 && entry < 100);
 	return valid.length > 0 ? [...new Set(valid)].sort((left, right) => left - right) : DEFAULT_CONFIG.warningPercentages;
 }
 
-export async function loadConfig(): Promise<CompanionConfig> {
-	const settings = await getPluginSettings("hai-proxy-companion", process.cwd());
+export async function loadConfig(cwd: string = process.cwd()): Promise<CompanionConfig> {
+	const settings = await getPluginSettings("hai-proxy-companion", cwd);
+	const usdToEurRate = settings["usdToEurRate"];
 	return {
 		enabled: settings["enabled"] !== false,
 		proxyHost: typeof settings["proxyHost"] === "string" && settings["proxyHost"].length > 0 ? settings["proxyHost"] : DEFAULT_CONFIG.proxyHost,
 		proxyPort: positiveNumber(settings["proxyPort"], DEFAULT_CONFIG.proxyPort),
 		dailyBudgetEur: positiveNumber(settings["dailyBudgetEur"], DEFAULT_CONFIG.dailyBudgetEur),
 		monthlyBudgetEur: positiveNumber(settings["monthlyBudgetEur"], DEFAULT_CONFIG.monthlyBudgetEur),
-		warningPercentages: percentages(settings["warningPercentages"]),
+		warningPercentages: parseWarningPercentages(settings["warningPercentages"]),
 		contextGrowthWarningTokens: positiveNumber(settings["contextGrowthWarningTokens"], DEFAULT_CONFIG.contextGrowthWarningTokens),
+		...(typeof usdToEurRate === "number" && Number.isFinite(usdToEurRate) && usdToEurRate > 0 ? { usdToEurRate } : {}),
 	};
 }

@@ -111,6 +111,14 @@ The guard only sees tool calls made through the supported MCP tools or recognize
 
 - Mute the Blocked label and icon while preserving the green ON/Allowed and amber OFF colors.
 
+## Changes in 0.2.5
+
+- Port the status renderer to OMP 19's rows API.
+
+## Changes in 0.2.6
+
+- Call `gh` with an argument array and pass `GH_HOST` through `env`, validate repo and comment ID, fail closed on author lookup failure, and block Bash review creation.
+
 ## OMP version note
 
-This plugin stays on `@oh-my-pi/pi-coding-agent` `^18.1.14` until its OMP 19 port lands; the 19.8.6 typecheck fails on the removed `Box` and `pi.Text` APIs.
+This plugin stays on `@oh-my-pi/pi-coding-agent` `^19.1.1`; the 19.8.6 typecheck fails because `ExtensionTheme.cmd` was removed.

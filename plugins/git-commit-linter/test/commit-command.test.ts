@@ -223,18 +223,22 @@ describe("-C and -c source forms", () => {
 	});
 
 	it("-c REVISION (reedit separate)", () => {
-		const inv = singleInvocation("git commit -c HEAD");
+		const inv = singleInvocation("GIT_EDITOR=true git commit -c HEAD");
 		expect(inv.messageSource.kind).toBe("reedit-commit");
 	});
 
 	it("-cREVISION (reedit attached)", () => {
-		const inv = singleInvocation("git commit -cHEAD");
+		const inv = singleInvocation("GIT_EDITOR=true git commit -cHEAD");
 		expect(inv.messageSource.kind).toBe("reedit-commit");
 	});
 
 	it("--reedit-message=REVISION", () => {
-		const inv = singleInvocation("git commit --reedit-message=HEAD");
+		const inv = singleInvocation("GIT_EDITOR=true git commit --reedit-message=HEAD");
 		expect(inv.messageSource.kind).toBe("reedit-commit");
+	});
+
+	it("-c without a non-interactive editor blocks", () => {
+		expect(analyzeCommand("git commit -c HEAD", "/repo").kind).toBe("blocked");
 	});
 
 	it("expansion in -C revision blocks", () => {
@@ -532,6 +536,34 @@ describe("indirect wrappers", () => {
 	});
 });
 
+describe("fail-closed bypasses", () => {
+	it("command wrapper is analyzed as a direct git commit", () => {
+		const inv = singleInvocation("command git commit -m 'feat: ok'");
+		expect(inv.messageSource.kind).toBe("inline");
+	});
+
+	it("GIT_DIR assignment blocks", () => {
+		expectBlocked("GIT_DIR=/elsewhere git commit -m 'feat: ok'");
+	});
+
+	it("-e blocks without a non-interactive editor", () => {
+		expectBlocked("git commit -e -m 'feat: ok'");
+	});
+
+	it("-F file written earlier in the same call blocks", () => {
+		expectBlocked("printf 'feat: ok' > msg.txt && git commit -F msg.txt");
+	});
+
+	it("-F file not written earlier is allowed", () => {
+		const inv = singleInvocation("git commit -F msg.txt");
+		expect(inv.messageSource.kind).toBe("file");
+	});
+
+	it("unknown short option blocks", () => {
+		expectBlocked("git commit -Q -m 'feat: ok'");
+	});
+});
+
 // ---------------------------------------------------------------------------
 // Redirections with commits
 // ---------------------------------------------------------------------------
@@ -731,7 +763,7 @@ describe("clustered short flags", () => {
 	});
 
 	it("-ac HEAD (cluster: a then separate c value — reedit)", () => {
-		const inv = singleInvocation("git commit -ac HEAD");
+		const inv = singleInvocation("GIT_EDITOR=true git commit -ac HEAD");
 		expect(inv.messageSource.kind).toBe("reedit-commit");
 		if (inv.messageSource.kind === "reedit-commit") {
 			expect(inv.messageSource.revision).toBe("HEAD");
@@ -739,7 +771,7 @@ describe("clustered short flags", () => {
 	});
 
 	it("-acHEAD (cluster: a then c with attached value — reedit)", () => {
-		const inv = singleInvocation("git commit -acHEAD");
+		const inv = singleInvocation("GIT_EDITOR=true git commit -acHEAD");
 		expect(inv.messageSource.kind).toBe("reedit-commit");
 	});
 
@@ -827,8 +859,7 @@ describe("env -i and env -u flag handling", () => {
 		expect(inv.messageSource.kind).toBe("inline");
 	});
 
-	it("env VAR=val -i git commit captures assignment before -i", () => {
-		const inv = singleInvocation("env GIT_DIR=.git -i git commit -m 'x'");
-		expect(inv.messageSource.kind).toBe("inline");
+	it("env GIT_DIR assignment blocks (repository redirect)", () => {
+		expect(analyzeCommand("env GIT_DIR=.git -i git commit -m 'x'", "/repo").kind).toBe("blocked");
 	});
 });

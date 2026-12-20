@@ -7,7 +7,7 @@ Retries the current OMP turn when HAI Proxy returns a supported transient error.
 - Expired JWT responses, including `401 Jwt is expired`
 - OpenAI Responses API errors with code `invalid_encrypted_content`
 
-The plugin retries at `0`, `3`, and `10` seconds. A successful turn resets the retry limit. After three consecutive failures, it stops and reports the recovery action instead of creating a retry loop.
+The plugin retries at `0`, `3`, and `10` seconds. A successful turn resets the retry limit. It retries three times, then gives up on the fourth failed request and reports the recovery action instead of creating a retry loop.
 
 ## Configuration
 
@@ -25,3 +25,7 @@ The endpoint check prevents matching errors from other OpenAI-compatible provide
 bun test
 bun run typecheck
 ```
+
+## Changes in 0.2.1
+
+- Reload settings on session_switch, cancel pending retry timers on switch and shutdown, and reset the failure counter on non-HAI errors.

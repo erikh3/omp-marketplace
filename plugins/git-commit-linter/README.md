@@ -157,26 +157,19 @@ awkward to pass inline, the agent can write it to a file and use
 
 ## Repository commitlint config
 
-When a repository has its own commitlint config (`commitlint.config.js`,
-`.commitlintrc.json`, `.commitlintrc.yml`, `commitlint` in `package.json`, or
-the other standard locations), that config fully replaces the plugin's default
-policy for commits in that repository. Standard JS, TS, JSON, YAML, and
-`package.json` discovery applies.
+When a repository has its own non-executable commitlint config
+(`.commitlintrc.json`, `.commitlintrc.yml`, `commitlint` in `package.json`, or
+the other standard JSON/YAML locations), that config fully replaces the
+plugin's default policy for commits in that repository.
 
-If the repository config exists but cannot be loaded (parse error, missing
-extends, invalid rule), linting is skipped for that Bash call. The commit
-executes, and a warning is injected into the tool result:
+Executable repository configs (`.commitlintrc.js`, `.ts`, `.cjs`, `.mjs`,
+`commitlint.config.*`, and their `.config` variants) are skipped by default:
+the plugin never executes repository code, and falls back to the plugin
+default config instead.
 
-```
-Warning: commit linting was skipped for this call.
-The repository commitlint config at /path/to/repo could not be loaded, so no
-message validation ran. The commit may have already executed.
-Config error: <error detail>
-Fix the repository config to restore linting.
-```
-
-This is intentional fail-open behavior. Fix the repository config to restore
-linting.
+If a non-executable repository config exists but cannot be loaded (parse
+error, missing extends, invalid rule), the commit is blocked. Fix the
+repository config to restore linting.
 
 ## Plugin JSONC config
 
@@ -284,6 +277,11 @@ bun run typecheck
 - No Git hook installation.
 - No TTSR rules or `user_bash` handler.
 
+## Changes in 0.2.0
+
+- Skip executable repository commitlint configs by default and fail closed on broken non-executable configs.
+- Block `command` wrapper bypasses via direct analysis, `GIT_DIR`/`GIT_WORK_TREE` assignments, editor-capable `-e`/`-c` without a non-interactive editor, unknown short options, and `-F` files written earlier in the same Bash call.
+
 ## OMP version note
 
-This plugin stays on `@oh-my-pi/pi-coding-agent` `^18.1.14` until its OMP 19 port lands; the 19.8.6 typecheck fails on the current source.
+This plugin stays on `@oh-my-pi/pi-coding-agent` `^18.1.14`; the 19.8.6 typecheck fails because `BashToolInput.cwd` was removed.
