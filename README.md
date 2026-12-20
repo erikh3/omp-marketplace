@@ -110,6 +110,3 @@ registry, from the plugin directory:
 bun install --registry https://registry.npmjs.org
 ```
 
-On this host, the SAP mirror is used only through an explicit `--registry` flag
-with the mirror URL from `~/.npmrc`, never through a committed `.npmrc` or
-`bunfig.toml`. Committed lockfiles are generated against the public registry.
