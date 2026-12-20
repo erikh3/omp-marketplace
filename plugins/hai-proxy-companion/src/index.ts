@@ -9,7 +9,7 @@ import type { AssistantMessage, Model } from "@oh-my-pi/pi-ai";
 
 import { DEFAULT_CONFIG, loadConfig, type CompanionConfig } from "./config.ts";
 import { displayedEstimate, emptyLedger, ledgerPath, loadLedger, rollLedger, updateLedger, type Ledger, type LedgerPeriod } from "./ledger.ts";
-import { estimateCostEur, isDailyCapError, isHaiModel, parseCostRates, type UsageSnapshot } from "./usage.ts";
+import { estimateCostUsd, isDailyCapError, isHaiModel, parseCostRatesForUsage, type UsageSnapshot } from "./usage.ts";
 import { CompanionWidget, type WidgetState } from "./widget.ts";
 
 const WIDGET_KEY = "hai-proxy-companion";
@@ -38,6 +38,7 @@ function stateFor(ledger: Ledger, config: CompanionConfig, sessionEstimateEur: n
 		contextTokens: contextUsage?.tokens,
 		contextGrowthTokens,
 		capHitAt: ledger.capHitAt,
+		currency: config.usdToEurRate !== undefined ? "EUR" : "USD",
 	};
 }
 
@@ -71,6 +72,7 @@ export default function haiProxyCompanion(pi: ExtensionAPI): void {
 	}
 
 	function warnThresholds(ctx: ExtensionContext): void {
+		if (config.usdToEurRate === undefined) return;
 		const percent = displayedEstimate(ledger.daily.estimateEur, ledger.baseline?.dailyEur) / config.dailyBudgetEur * 100;
 		for (const threshold of config.warningPercentages) {
 			if (percent < threshold || warnedThresholds.has(threshold)) continue;
@@ -82,7 +84,11 @@ export default function haiProxyCompanion(pi: ExtensionAPI): void {
 	function stopForDailyCap(ctx: ExtensionContext): void {
 		if (!config.enabled || capExitRequested) return;
 		capExitRequested = true;
-		ledger = updateLedger(ledgerPath(), (current) => ({ ...current, capHitAt: new Date().toISOString() }));
+		try {
+			ledger = updateLedger(ledgerPath(), (current) => ({ ...current, capHitAt: new Date().toISOString() }));
+		} catch (error) {
+			pi.logger.warn("hai-proxy-companion: failed to persist cap state", { error });
+		}
 		ctx.ui.notify(CAP_HIT_MESSAGE, "error");
 		refreshWidget(ctx);
 		ctx.abort();
@@ -96,15 +102,16 @@ export default function haiProxyCompanion(pi: ExtensionAPI): void {
 			stopForDailyCap(ctx);
 			return;
 		}
-		const rates = parseCostRates(model.cost);
-		if (rates === undefined) return;
 		const usage: UsageSnapshot = {
 			inputTokens: message.usage.input,
 			outputTokens: message.usage.output,
 			cacheReadTokens: message.usage.cacheRead,
 			cacheWriteTokens: message.usage.cacheWrite,
 		};
-		const estimateEur = estimateCostEur(usage, rates);
+		const rates = parseCostRatesForUsage(model.cost, usage);
+		if (rates === undefined) return;
+		const rawUsd = estimateCostUsd(usage, rates);
+		const estimateEur = config.usdToEurRate !== undefined ? rawUsd * config.usdToEurRate : rawUsd;
 		ledger = updateLedger(ledgerPath(), (current) => {
 			const next = rollLedger(current);
 			addUsage(next.daily, usage, estimateEur);
@@ -165,7 +172,11 @@ export default function haiProxyCompanion(pi: ExtensionAPI): void {
 			const daily = displayedEstimate(ledger.daily.estimateEur, ledger.baseline?.dailyEur);
 			const monthly = displayedEstimate(ledger.monthly.estimateEur, ledger.baseline?.monthlyEur);
 			const baseline = ledger.baseline ? " Includes the manual HAI UI baseline." : "";
-			ctx.ui.notify(`HAI ~€${daily.toFixed(2)}/${config.dailyBudgetEur} today, ~€${monthly.toFixed(2)}/${config.monthlyBudgetEur} month.${baseline}`, "info");
+			if (config.usdToEurRate !== undefined) {
+				ctx.ui.notify(`HAI ~€${daily.toFixed(2)}/${config.dailyBudgetEur} today, ~€${monthly.toFixed(2)}/${config.monthlyBudgetEur} month.${baseline}`, "info");
+			} else {
+				ctx.ui.notify(`HAI ~$${daily.toFixed(2)} today, ~$${monthly.toFixed(2)} month (USD, no EUR conversion rate set).${baseline}`, "info");
+			}
 		},
 	});
 
