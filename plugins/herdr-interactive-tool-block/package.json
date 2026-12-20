@@ -8,9 +8,21 @@
       "./src/index.ts"
     ],
     "settings": {
-      "enabled": { "type": "boolean", "default": true, "description": "Flip the Herdr pane to blocked while a rule reports the agent is waiting on the user" },
-      "rules": { "type": "object", "default": { "browser-tools": true, "difit": true, "plannotator": true }, "description": "Per-rule enablement. Set a rule id to false to disable it." },
-      "browserToolsOps": { "type": "array", "default": ["click", "input_text", "pick"], "description": "Interactive browser-tools op names for the browser-tools rule; a matching call is treated as blocking mid-execution" }
+      "enabled": {
+        "type": "boolean",
+        "default": true,
+        "description": "Flip the Herdr pane to blocked while a rule reports the agent is waiting on the user"
+      },
+      "rules": {
+        "type": "string",
+        "default": "{}",
+        "description": "Per-rule enablement as JSON object, e.g. \"{\\\"browser-tools\\\": false}\". Absent toggles mean enabled."
+      },
+      "browserToolsOps": {
+        "type": "string",
+        "default": "click,input_text,pick",
+        "description": "Comma-separated interactive browser-tools op names; a matching call is treated as blocking mid-execution"
+      }
     }
   },
   "scripts": {

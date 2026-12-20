@@ -57,8 +57,8 @@ A rule may keep private state across calls, for example to correlate a later `hu
 | Setting | Type | Default | Description |
 | --- | --- | --- | --- |
 | `enabled` | boolean | `true` | Master switch. When off, no block is reported. |
-| `rules` | object | `{ "browser-tools": true, "difit": true, "plannotator": true }` | Per-rule enablement. Set a rule id to `false` to disable it. |
-| `browserToolsOps` | array | `["click", "input_text", "pick"]` | Interactive browser-tools op names for the `browser-tools` rule. |
+| `rules` | string | `"{}"` | JSON object string. Absent toggles mean enabled. Set a rule id to `false` to disable it. Legacy object overrides are still accepted. |
+| `browserToolsOps` | string | `"click,input_text,pick"` | Comma-separated interactive browser-tools op names for the `browser-tools` rule. Legacy array overrides are still accepted. |
 
 The `browser-tools` rule matches the `browser_tools_` MCP segment plus an op name, so `click` matches both `mcp__browser_tools_click` and the longer `mcp__browser_tools_chrome_browser_tools_click` form produced by some MCP mounts.
 
