@@ -1,14 +1,21 @@
 {
-	"name": "speak-notifications",
-	"version": "0.6.0",
-	"description": "Deliberate session-local speech notifications for the primary OMP agent.",
-	"private": true,
-	"type": "module",
-	"omp": { "extensions": ["./src/index.ts"] },
-	"scripts": { "test": "bun test --isolate", "typecheck": "tsc --noEmit" },
-	"devDependencies": {
-		"@oh-my-pi/pi-coding-agent": "18.16.0",
-		"bun-types": "^1.4.2",
-		"typescript": "^7.0.2"
-	}
+  "name": "speak-notifications",
+  "version": "0.6.0",
+  "description": "Deliberate session-local speech notifications for the primary OMP agent.",
+  "private": true,
+  "type": "module",
+  "omp": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "scripts": {
+    "test": "bun test --isolate",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@oh-my-pi/pi-coding-agent": "^19.8.6",
+    "bun-types": "^1.4.2",
+    "typescript": "^7.0.2"
+  }
 }
