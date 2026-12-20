@@ -114,6 +114,22 @@ function validateLocalPlugin(entry: JsonObject, source: string, location: string
 		}
 	}
 
+	const hasDependencies = [packageJson.dependencies, packageJson.devDependencies].some(
+		(field) => asObject(field) && Object.keys(asObject(field)!).length > 0,
+	);
+	if (!existsSync(lockPath)) {
+		if (hasDependencies) fail(relative(repositoryRoot, lockPath), "local plugin with dependencies must contain bun.lock");
+	} else {
+		const lockText = readFileSync(lockPath, "utf8");
+		const hosts = new Set<string>();
+		for (const match of lockText.matchAll(/"https:\/\/([^"/]+)(?:\/[^"]*)?"/g)) hosts.add(match[1]!);
+		for (const host of hosts) {
+			if (host !== "registry.npmjs.org") {
+				fail(relative(repositoryRoot, lockPath), "bun.lock must resolve packages from the official npm registry (registry.npmjs.org)");
+			}
+		}
+	}
+
 	const catalogName = requireString(entry, "name", location);
 	const packageName = requireString(packageJson, "name", relative(repositoryRoot, packagePath));
 	if (catalogName && packageName && catalogName !== packageName) {
