@@ -144,4 +144,15 @@ describe("sse-stream-retry", () => {
 
 		expect(sendUserMessage).not.toHaveBeenCalled();
 	});
+
+	test("session_switch resets the failure counter", async () => {
+		const { handlers, sendUserMessage } = makeApi();
+		const context = makeContext();
+		await start(handlers, context);
+		for (let attempt = 0; attempt < 6; attempt++) handlers.get("turn_end")?.(failedTurn(SSE_ERROR), context);
+		expect(sendUserMessage).toHaveBeenCalledTimes(5);
+		await handlers.get("session_switch")?.({}, context);
+		handlers.get("turn_end")?.(failedTurn(SSE_ERROR), context);
+		expect(sendUserMessage).toHaveBeenCalledTimes(6);
+	});
 });

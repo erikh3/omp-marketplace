@@ -1,6 +1,6 @@
 {
   "name": "hai-proxy-companion",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Shows HAI Proxy spend estimates and context growth, and exits cleanly when HAI returns DAILY_CAP_EXCEEDED.",
   "private": true,
   "omp": {
@@ -13,7 +13,7 @@
       "proxyPort": { "type": "number", "default": 6655, "description": "HAI Proxy port" },
       "dailyBudgetEur": { "type": "number", "default": 50, "description": "Estimated daily HAI budget in EUR" },
       "monthlyBudgetEur": { "type": "number", "default": 500, "description": "Estimated monthly HAI budget in EUR" },
-      "warningPercentages": { "type": "array", "default": [50, 80], "description": "Daily estimate warning percentages" },
+      "warningPercentages": { "type": "string", "default": "[50, 80]", "description": "Daily estimate warning percentages as JSON array, e.g. \"[50, 80]\"" },
       "contextGrowthWarningTokens": { "type": "number", "default": 100000, "description": "Context-growth warning threshold" }
     }
   },

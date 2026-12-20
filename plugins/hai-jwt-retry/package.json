@@ -1,6 +1,6 @@
 {
   "name": "hai-jwt-retry",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Auto-retries transient HAI Proxy authentication and encrypted-reasoning failures.",
   "private": true,
   "omp": {
