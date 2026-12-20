@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { ExtensionAPI, ToolCallEvent } from "@oh-my-pi/pi-coding-agent";
 
-import commentGuard from "../src/index.ts";
+import commentGuard, { statusCardLines } from "../src/index.ts";
 
 type ToolCallHandler = (event: ToolCallEvent) => Promise<unknown>;
 type CommandHandler = (args: string, ctx: { ui: { notify: (message: string, level: string) => void } }) => Promise<void>;
@@ -12,6 +12,7 @@ function makeApi(
 	const saveGateState = mock(() => {});
 	let handler: ToolCallHandler | undefined;
 	let commandHandler: CommandHandler | undefined;
+	const renderers = new Map<string, (message: unknown, _options: unknown, theme: unknown) => { render: () => string[] }>();
 	const messages: { customType: string; content: string; details?: { gateEnabled: boolean } }[] = [];
 	const exec = mock(async (_command: string, args: string[]) => {
 		if (args[1]?.includes("/pulls/comments/")) {
@@ -25,7 +26,9 @@ function makeApi(
 		registerCommand(_name: string, command: { handler: CommandHandler }) {
 			commandHandler = command.handler;
 		},
-		registerMessageRenderer() {},
+		registerMessageRenderer(name: string, renderer: (message: unknown, _options: unknown, theme: unknown) => { render: () => string[] }) {
+			renderers.set(name, renderer);
+		},
 		sendMessage(message: typeof messages[number]) { messages.push(message); },
 		on(event: string, callback: ToolCallHandler) {
 			if (event === "tool_call") handler = callback;
@@ -38,7 +41,7 @@ function makeApi(
 	});
 	if (!handler) throw new Error("tool_call handler was not registered");
 	if (!commandHandler) throw new Error("command handler was not registered");
-	return { handler, commandHandler, messages, exec, saveGateState };
+	return { handler, commandHandler, messages, exec, saveGateState, renderers };
 }
 function event(toolName: string, input: Record<string, unknown>) {
 	return { toolName, input } as ToolCallEvent;
@@ -225,5 +228,51 @@ describe("github-comment-guard", () => {
 			if (gateEnabled) expect(result).toEqual(expect.objectContaining({ block: true }));
 			else expect(result).toBeUndefined();
 		}
+	});
+
+	const fakeTheme = {
+		fg: (color: string, text: string) => `<fg:${color}>${text}</fg>`,
+		bold: (text: string) => `**${text}**`,
+		bg: (color: string, text: string) => `<bg:${color}>${text}</bg>`,
+		cmd: { shield: "🛡" },
+		status: { disabled: "✗", success: "✓" },
+	};
+
+	test("status renderer shows bordered card with background and padding when gate is on", () => {
+		const { renderers } = makeApi({ login: "octocat", type: "User" }, { gateEnabled: true });
+		const renderer = renderers.get("github-comment-gate-status");
+		if (!renderer) throw new Error("status renderer was not registered");
+		const lines = renderer({ details: { gateEnabled: true, persistGateState: true } }, {}, fakeTheme).render();
+		const joined = lines.join("\n");
+		expect(lines[0]).toContain("╭");
+		expect(lines[0]).toContain("╮");
+		expect(lines.at(-1)).toContain("╰");
+		expect(lines.at(-1)).toContain("╯");
+		for (const line of lines.slice(1, -1)) expect(line).toContain("│");
+		expect(joined).toContain("customMessageBg");
+		expect(joined).toContain("GitHub gate ON");
+		expect(joined).toContain("persistent");
+		expect(joined).toContain("Blocked");
+		expect(joined).toContain("Reviews, human replies");
+		expect(joined).toContain("Allowed");
+		expect(joined).toContain("Bot replies, top-level comments");
+		expect(lines[1]).toMatch(/ {2,}.*<\/bg>/);
+	});
+
+	test("status renderer shows OFF state with session-only mode", () => {
+		const lines = statusCardLines(false, false, fakeTheme);
+		const joined = lines.join("\n");
+		expect(joined).toContain("GitHub gate OFF");
+		expect(joined).toContain("session-only");
+		expect(joined).toContain("╭");
+		expect(joined).toContain("customMessageBg");
+	});
+
+	test("gate-state renderer shows on and off", () => {
+		const { renderers } = makeApi({ login: "octocat", type: "User" });
+		const renderer = renderers.get("github-comment-gate-state");
+		if (!renderer) throw new Error("state renderer was not registered");
+		expect(renderer({ details: { gateEnabled: true } }, {}, fakeTheme).render()[0]).toContain("GitHub gate on.");
+		expect(renderer({ details: { gateEnabled: false } }, {}, fakeTheme).render()[0]).toContain("GitHub gate off.");
 	});
 });
