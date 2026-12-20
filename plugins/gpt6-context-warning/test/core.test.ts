@@ -132,7 +132,6 @@ describe("crossing transitions", () => {
 		const result = onSettledCompletion(state(), { sample: { tokens: 272_000 }, thresholdTokens: 272_000 });
 		expect(result.transition).toBe("show");
 		expect(result.state.visible).toBe(true);
-		expect(result.state.aboveThreshold).toBe(true);
 		expect(result.state.lastValidTokens).toBe(272_000);
 	});
 
@@ -168,7 +167,6 @@ describe("crossing transitions", () => {
 		const below = onSettledCompletion(above.state, { sample: { tokens: 271_999 }, thresholdTokens: 272_000 });
 		expect(below.transition).toBe("remove");
 		expect(below.state.visible).toBe(false);
-		expect(below.state.aboveThreshold).toBe(false);
 	});
 
 	test("a sample one token above the threshold shows the row", () => {
@@ -183,11 +181,10 @@ describe("crossing transitions", () => {
 		expect(unknown.transition).toBe("none");
 		expect(unknown.state.visible).toBe(false);
 		expect(unknown.state.lastValidTokens).toBe(272_000);
-		expect(unknown.state.aboveThreshold).toBe(true);
 	});
 
 	test("an unknown sample does not re-arm the crossing state", () => {
-		const unknown = onSettledCompletion(state({ aboveThreshold: true, lastValidTokens: 272_000, visible: false }), {
+		const unknown = onSettledCompletion(state({ lastValidTokens: 272_000, visible: false }), {
 			sample: undefined,
 			thresholdTokens: 272_000,
 		});
@@ -199,7 +196,6 @@ describe("crossing transitions", () => {
 		const above = onSettledCompletion(state(), { sample: { tokens: 272_000 }, thresholdTokens: 272_000 });
 		const started = onAgentStart(above.state);
 		expect(started.visible).toBe(false);
-		expect(started.aboveThreshold).toBe(true);
 		expect(started.lastValidTokens).toBe(272_000);
 	});
 
@@ -207,7 +203,6 @@ describe("crossing transitions", () => {
 		const reset = onReset();
 		expect(reset).toEqual(initialCrossingState());
 		expect(reset.visible).toBe(false);
-		expect(reset.aboveThreshold).toBe(false);
 	});
 });
 

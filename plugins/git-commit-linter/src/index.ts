@@ -28,8 +28,6 @@ import { isToolCallEventType as isToolCallEventTypeFn } from "@oh-my-pi/pi-codin
 
 import type { ConfigLoadResult } from "./types.ts";
 
-import { homedir } from "node:os";
-import { resolve } from "node:path";
 
 import { analyzeCommand } from "./commit-command.ts";
 import { resolveCommit } from "./git-resolver.ts";
@@ -151,11 +149,8 @@ export default function gitCommitLinterExtension(pi: ExtensionAPI): void {
 		const rawCommand = input.command;
 		if (!containsCommitCandidate(rawCommand)) return;
 
-		const requestedCwd = input.cwd;
-		const home = process.env.HOME ?? homedir();
-		const baseCwd = requestedCwd
-			? resolve(ctx.cwd, requestedCwd === "~" ? home : requestedCwd.startsWith("~/") ? home + requestedCwd.slice(1) : requestedCwd)
-			: ctx.cwd;
+		// The Bash tool no longer accepts a per-call cwd; the session cwd is the base.
+		const baseCwd = ctx.cwd;
 
 		// Step 1: Parse the command.
 		const analysis = analyzeCommand(rawCommand, baseCwd);

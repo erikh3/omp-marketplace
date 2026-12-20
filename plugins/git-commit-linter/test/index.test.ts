@@ -743,7 +743,7 @@ describe("effective cwd resolution", () => {
 		}));
 	});
 
-	it("resolves event.input.cwd against ctx.cwd when present", async () => {
+	it("ignores event.input.cwd and uses ctx.cwd", async () => {
 		let capturedCwd: string | undefined;
 		mock.module("../src/commit-command.ts", () => ({
 			analyzeCommand: (_cmd: string, cwd: string) => {
@@ -753,10 +753,10 @@ describe("effective cwd resolution", () => {
 		}));
 
 		const { handlers, ctx } = buildExtension("/workspace");
-		// Absolute cwd in event — should be passed as-is (resolve("/workspace", "/absolute/path") = "/absolute/path").
+		// The Bash tool no longer carries a per-call cwd; a stray input.cwd is ignored.
 		await handlers.tool_call!(makeToolCallEvent("cwd-2", "git commit --amend --no-edit", "/absolute/path"), ctx);
 
-		expect(capturedCwd).toBe("/absolute/path");
+		expect(capturedCwd).toBe("/workspace");
 
 		// Restore mock.
 		mock.module("../src/commit-command.ts", () => ({

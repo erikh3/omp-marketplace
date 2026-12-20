@@ -28,6 +28,9 @@ Local catalog entries use a relative source under `plugins/`. For each active lo
 - add or update the root README row when the catalog name or description changes
 - document behavior, configuration, development commands, and important boundaries in the plugin README
 
+
+- a committed `bun.lock` must resolve packages only from the official npm registry (`registry.npmjs.org`); regenerate lockfiles with `bun install --registry https://registry.npmjs.org`
+
 Directories under `plugins/` need not be active catalog entries. Samples, retired plugins, and locally retained sources may remain unlisted.
 
 ## External plugins
@@ -65,6 +68,14 @@ Bump the local plugin version whenever installed plugin content changes.
 For `0.x` plugins, use a minor bump for an incompatible change until the plugin declares a stable `1.0.0` contract. State the incompatibility in the pull request.
 
 Catalog-only metadata corrections do not require local plugin version changes unless they alter the installed plugin or update behavior.
+
+## OMP version support
+
+Plugins track the latest OMP release. Each plugin carries its own
+`@oh-my-pi/*` range and its own `bun.lock`; there is no shared dependency.
+A bump is a per-plugin change that must pass that plugin's `test` and
+`typecheck` scripts. A plugin that genuinely cannot move to the latest
+release keeps its pin, with the reason documented in its README.
 
 ## Documentation
 

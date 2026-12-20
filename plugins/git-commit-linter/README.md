@@ -281,3 +281,4 @@ bun run typecheck
 
 - Skip executable repository commitlint configs by default and fail closed on broken non-executable configs.
 - Block `command` wrapper bypasses via direct analysis, `GIT_DIR`/`GIT_WORK_TREE` assignments, editor-capable `-e`/`-c` without a non-interactive editor, unknown short options, and `-F` files written earlier in the same Bash call.
+

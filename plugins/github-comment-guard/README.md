@@ -118,3 +118,4 @@ The guard only sees tool calls made through the supported MCP tools or recognize
 ## Changes in 0.2.6
 
 - Call `gh` with an argument array and pass `GH_HOST` through `env`, validate repo and comment ID, fail closed on author lookup failure, and block Bash review creation.
+

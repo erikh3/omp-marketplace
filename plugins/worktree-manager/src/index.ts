@@ -74,9 +74,8 @@ function message(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
-function effectiveCwd(event: ToolCallEvent, ctx: ExtensionContext): string {
-	if (!isToolCallEventType("bash", event)) return ctx.cwd;
-	return typeof event.input.cwd === "string" ? event.input.cwd : ctx.cwd;
+function effectiveCwd(_event: ToolCallEvent, ctx: ExtensionContext): string {
+	return ctx.cwd;
 }
 
 /** Registers the durable Git worktree tool and non-blocking direct-command advice. */

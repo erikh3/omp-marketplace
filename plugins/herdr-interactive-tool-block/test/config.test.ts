@@ -13,6 +13,10 @@ describe("stringList", () => {
 		expect(stringList("click,input_text,pick")).toEqual(["click", "input_text", "pick"]);
 		expect(stringList(" click , pick , click ")).toEqual(["click", "pick"]);
 	});
+
+	test("trims, drops blanks, and de-duplicates", () => {
+		expect(stringList([" click ", "pick", "pick", ""])).toEqual(["click", "pick"]);
+	});
 });
 
 describe("ruleToggles", () => {

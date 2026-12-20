@@ -1,5 +1,4 @@
 import type { Theme } from "@oh-my-pi/pi-coding-agent";
-import type { Component } from "@oh-my-pi/pi-tui";
 
 export interface WidgetState {
 	sessionEstimateEur: number;
@@ -14,7 +13,7 @@ export interface WidgetState {
 	currency?: "EUR" | "USD";
 }
 
-export class CompanionWidget implements Component {
+export class CompanionWidget {
 	#state: WidgetState;
 	readonly #theme: Theme;
 

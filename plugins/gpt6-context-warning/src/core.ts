@@ -46,7 +46,6 @@ export function modelIdMatchesGpt6(modelId: string): boolean {
 
 export interface CrossingState {
 	lastValidTokens: number | undefined;
-	aboveThreshold: boolean;
 	visible: boolean;
 }
 
@@ -62,7 +61,7 @@ export function isValidSample(value: unknown): value is number {
 }
 
 export function initialCrossingState(): CrossingState {
-	return { lastValidTokens: undefined, aboveThreshold: false, visible: false };
+	return { lastValidTokens: undefined, visible: false };
 }
 
 export function onAgentStart(state: CrossingState): CrossingState {
@@ -78,16 +77,16 @@ export function onSettledCompletion(state: CrossingState, turn: SettledTurn): { 
 		return { state: { ...state, visible: false }, transition: "none" };
 	}
 	if (sample.tokens < thresholdTokens) {
-		return { state: { ...state, lastValidTokens: sample.tokens, aboveThreshold: false, visible: false }, transition: "remove" };
+		return { state: { ...state, lastValidTokens: sample.tokens, visible: false }, transition: "remove" };
 	}
 	return {
-		state: { lastValidTokens: sample.tokens, aboveThreshold: true, visible: true },
+		state: { lastValidTokens: sample.tokens, visible: true },
 		transition: state.visible ? "update" : "show",
 	};
 }
 
 export function onReset(): CrossingState {
-	return { lastValidTokens: undefined, aboveThreshold: false, visible: false };
+	return { lastValidTokens: undefined, visible: false };
 }
 
 export function formatRow(tokens: number, thresholdTokens: number): string {

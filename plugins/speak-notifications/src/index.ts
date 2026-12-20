@@ -126,7 +126,7 @@ export default function speakNotifications(pi: ExtensionAPI) {
 			: "Speech notifications are disabled. Do not call speak_notification.";
 		return { messages: [{ role: "developer", content: [{ type: "text", text: content }], attribution: "agent", timestamp: Date.now() }, ...event.messages] };
 	});
-	pi.registerMessageRenderer<{ enabled: boolean }>("speak-notifications-state", (message, _options, theme) => new pi.pi.Text(theme.fg("muted", `Speech notifications ${message.details?.enabled ? "on" : "off"}.`), 0, 0));
+	pi.registerMessageRenderer<{ enabled: boolean }>("speak-notifications-state", (message, _options, theme) => theme.fg("muted", `Speech notifications ${message.details?.enabled ? "on" : "off"}.`));
 	pi.registerCommand("speak", {
 		description: "Toggle speech notifications, showing status when enabled, or use on | off | status",
 		getArgumentCompletions(prefix) {
