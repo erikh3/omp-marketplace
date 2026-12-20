@@ -123,6 +123,7 @@ describe("hai-proxy-companion lifecycle", () => {
 	});
 
 	test("records an observable final HAI response cost", async () => {
+		getPluginSettings.mockResolvedValueOnce({ usdToEurRate: 1 });
 		const { handlers, commands } = makeApi();
 		const context = makeContext();
 		await handlers.get("session_start")?.({}, context);
@@ -132,7 +133,7 @@ describe("hai-proxy-companion lifecycle", () => {
 	});
 
 	test("warns once after crossing each configured daily threshold", async () => {
-		getPluginSettings.mockResolvedValueOnce({ dailyBudgetEur: 0.001, warningPercentages: [50] });
+		getPluginSettings.mockResolvedValueOnce({ dailyBudgetEur: 0.001, warningPercentages: [50], usdToEurRate: 1 });
 		const { handlers } = makeApi();
 		const context = makeContext();
 		await handlers.get("session_start")?.({}, context);

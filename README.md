@@ -39,10 +39,10 @@ A local source is any path starting with `./`, `~/`, or `/` that contains
 | Plugin | Description |
 | --- | --- |
 | [`speak-notifications`](plugins/speak-notifications) | Deliberate local speech notifications for the primary agent. Off by default; enable each session with `/speak on`. |
-| [`plugins-bin-to-path`](plugins/plugins-bin-to-path) | Puts each enabled omp plugin's `bin/` directory on the Bash tool PATH, so bundled executables run by bare name under omp. |
+| [`plugins-bin-to-path`](plugins/plugins-bin-to-path) | Puts each enabled plugin's `bin/` directory (user and project plugins) on the Bash tool PATH, so bundled executables run by bare name. OMP does not do this natively. |
 | [`herdr-session-agent-name-sync`](plugins/herdr-session-agent-name-sync) | Keeps the current Herdr agent name synchronized with the omp session title. |
 | [`herdr-interactive-tool-block`](plugins/herdr-interactive-tool-block) | Reports the Herdr pane as blocked while a rule says the agent is waiting on the user mid-execution, instead of leaving it stuck in `working`. Modular rules; a new rule is a single file. |
-| [`obsidian-welcome`](plugins/obsidian-welcome) | Shows an animated Obsidian welcome widget only when omp runs inside an Obsidian vault. Includes daily-note status and recent notes. |
+| [`obsidian-welcome`](plugins/obsidian-welcome) | Shows an animated Obsidian welcome widget only when omp runs inside an Obsidian vault and the session is fresh, with no recorded messages yet. Includes daily-note status and recent notes. |
 | [`context-injector`](plugins/context-injector) | Inject skills and arbitrary file contents into the LLM context at agent-start time. Supports `skill://` URIs, filesystem paths, and globs. |
 | [`unslop-pr`](plugins/unslop-pr) | Conditional TTSR rules that flag common AI wording in PR writes and prompt an `unslop` review before retrying. |
 | [`omp-permission-guard`](https://github.com/erikh3/omp-permission-guard) | External source (fork of `hank-warren/omp-permission-guard`, pinned to a reviewed commit). Classifier-based tool-approval gate (heuristic / guardian / hybrid). |
@@ -54,8 +54,6 @@ A local source is any path starting with `./`, `~/`, or `/` that contains
 | [`sse-stream-retry`](plugins/sse-stream-retry) | Auto-continues the current turn when the model stream aborts with an `Error while iterating over SSE stream` failure. Immediate-first backoff ladder (0, 1, 3, 5, 10s), resets on recovery, then gives up. |
 | [`gpt6-context-warning`](plugins/gpt6-context-warning) | Warns when the main OMP session's estimated used context reaches a configurable token threshold. Shows one compact row below the editor and suggests `/compact`. |
 | [`qwen-worker`](plugins/qwen-worker) | Named local Qwen worker agent for bounded repository tasks. Uses a configurable `qwen` model role with an explicit built-in tool list; no MCP, memory, or advisor by default. Delegation guidance is a separate host instruction file, not shipped by this plugin. |
-
-> **Vim mode is now built into omp.** The `pi-vim` plugin has been retired. Enable it with `tui.vimMode: true` in `~/.omp/agent/config.yml`, or toggle **Vim Editing Mode** under Interaction > Input in `/settings`. See the [keybindings docs](https://github.com/can1357/oh-my-pi/blob/main/docs/keybindings.md#vim-editing-mode) for the full key reference.
 
 ## Install a plugin
 
@@ -100,3 +98,13 @@ commands (typecheck, etc.).
 
 For the full command set (scopes, upgrade, enable/disable, uninstall), see the
 [omp marketplace docs](https://github.com/can1357/oh-my-pi/blob/main/docs/marketplace.md).
+
+### Plugin development dependencies
+
+Each plugin has its own `bun.lock`. Public contributors install with the public
+registry, from the plugin directory:
+
+```sh
+bun install --registry https://registry.npmjs.org
+```
+

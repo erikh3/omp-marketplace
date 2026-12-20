@@ -83,24 +83,3 @@ export function formatLintErrors(
 	].join("\n");
 }
 
-/**
- * Format the post-result warning injected into a tool_result when the
- * repository commitlint config was broken.
- *
- * The text states that linting was skipped and that the commit may have
- * already executed. It does not suggest retrying.
- *
- * @param repoConfigError  The raw error message from the broken config load.
- * @param worktreeRoot     The Git worktree root where the broken config lives.
- */
-export function formatBrokenConfigWarning(
-	repoConfigError: string,
-	worktreeRoot: string,
-): string {
-	return [
-		"Warning: commit linting was skipped for this call.",
-		`The repository commitlint config at ${worktreeRoot} could not be loaded, so no message validation ran. The commit may have already executed.`,
-		`Config error: ${repoConfigError}`,
-		"Fix the repository config to restore linting.",
-	].join("\n");
-}

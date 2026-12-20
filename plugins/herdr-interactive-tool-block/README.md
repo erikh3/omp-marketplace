@@ -88,3 +88,7 @@ herdr agent get <this-agent>
 ## Boundaries
 
 The plugin only emits block signals on the shared bus. It depends on the Herdr-managed omp integration to translate those signals into pane state; without that integration it does nothing visible. Outside Herdr it is inert.
+
+## Changes in 0.6.0
+
+- `rules` and `browserToolsOps` are string settings with parsers; legacy object and array overrides still work. Reload settings and rebuild the engine on `session_switch`.

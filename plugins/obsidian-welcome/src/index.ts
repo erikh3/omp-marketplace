@@ -1,6 +1,4 @@
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
-import type { Component } from "@oh-my-pi/pi-tui";
-import { TERMINAL, truncateToWidth, visibleWidth } from "@oh-my-pi/pi-tui";
 import { VERSION } from "@oh-my-pi/pi-utils";
 import { existsSync } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
@@ -11,6 +9,49 @@ const DIM = "\x1b[38;2;128;128;128m";
 const ACCENT = "\x1b[38;2;167;139;250m";
 const SUCCESS = "\x1b[38;2;8;185;78m";
 const NOTE_PATH = "\x1b[38;2;0;191;188m";
+
+export function visibleWidth(text: string): number {
+  return Bun.stringWidth(text, { countAnsiEscapeCodes: false, ambiguousIsNarrow: true });
+}
+
+/** Truncate by grapheme cluster so emoji and combining sequences are not split. */
+export function truncate(text: string, width: number): string {
+  if (visibleWidth(text) <= width) return text;
+  const limit = Math.max(0, width - 1);
+  let output = "";
+  let used = 0;
+  const segmenter = new Intl.Segmenter("en", { granularity: "grapheme" });
+  for (const segment of segmenter.segment(text)) {
+    const cluster = segment.segment;
+    const escape = cluster.match(/^\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))/)?.[0];
+    if (escape) {
+      output += escape;
+      continue;
+    }
+    const cells = visibleWidth(cluster);
+    if (used + cells > limit) break;
+    output += cluster;
+    used += cells;
+  }
+  return `${output}…\x1b[0m`;
+}
+
+/** Truecolor detection: the bundled OMP 19.8.4 pi-tui module does not export TERMINAL, so COLORTERM is the fallback signal. */
+export function supportsTrueColor(env: NodeJS.ProcessEnv = process.env, terminalTrueColor = false): boolean {
+  if (terminalTrueColor) return true;
+  const colorTerm = env.COLORTERM?.toLowerCase();
+  return colorTerm === "truecolor" || colorTerm === "24bit";
+}
+
+/** Widget shows only when session branch has no message entries. */
+export function isEmptySession(branch: readonly { type: string }[]): boolean {
+  return !branch.some((entry) => entry.type === "message");
+}
+
+/** Bind ui.requestRender so its receiver is preserved when passed as callback. */
+export function bindRequestRender(ui: { requestRender: () => void }): () => void {
+  return () => ui.requestRender();
+}
 
 const OBSIDIAN_LOGO = [
   "       ▗▄▟██",
@@ -121,7 +162,7 @@ function bold(text: string): string {
 
 function center(text: string, width: number): string {
   const contentWidth = visibleWidth(text);
-  if (contentWidth >= width) return truncateToWidth(text, width);
+  if (contentWidth >= width) return truncate(text, width);
   const left = Math.floor((width - contentWidth) / 2);
   return `${" ".repeat(left)}${text}${" ".repeat(width - contentWidth - left)}`;
 }
@@ -129,7 +170,7 @@ function center(text: string, width: number): string {
 function fit(text: string, width: number): string {
   const contentWidth = visibleWidth(text);
   return contentWidth > width
-    ? truncateToWidth(text, width)
+    ? truncate(text, width)
     : `${text}${" ".repeat(width - contentWidth)}`;
 }
 
@@ -140,7 +181,7 @@ function obLink(text: string, vaultName: string, file: string): string {
 
 function gradientEscape(position: number, shine?: ShineConfig): string {
   const shineStrength = shine && shine.strength > 0 ? shine.strength : 0;
-  if (TERMINAL.trueColor) {
+  if (supportsTrueColor()) {
     const segment = position * (GRADIENT_STOPS.length - 1);
     const index = Math.min(GRADIENT_STOPS.length - 2, Math.floor(segment));
     const fraction = segment - index;
@@ -302,7 +343,7 @@ function vaultLines(vault: VaultInfo, vaultName: string, width: number): string[
     for (const note of vault.recentEdits) {
       const suffix = ` ${dim(`· ${note.editedAgo}`)}`;
       const maxLabelWidth = Math.max(1, width - 3 - visibleWidth(suffix));
-      const label = truncateToWidth(note.name, maxLabelWidth);
+      const label = truncate(note.name, maxLabelWidth);
       lines.push(` ${dim("• ")}${obLink(notePath(label), vaultName, note.relativePath)}${suffix}`);
     }
   }
@@ -325,7 +366,7 @@ function rightColumn(vault: VaultInfo, detectedVault: Vault, width: number): str
   ];
 }
 
-class ObsidianWelcome implements Component {
+class ObsidianWelcome {
   #animationStart: number | null = null;
   #animationTimer: Timer | null = null;
   #previewProgress: number | null = null;
@@ -387,9 +428,10 @@ class ObsidianWelcome implements Component {
   }
 }
 
+
 export default function obsidianWelcome(pi: ExtensionAPI): void {
   pi.on("session_start", async (_event, ctx) => {
-    if (!ctx.hasUI || ctx.mode !== "tui") return;
+    if (!ctx.hasUI || ctx.mode !== "tui" || !isEmptySession(ctx.sessionManager.getBranch())) return;
     const obsidianVault = findVaultFromDirectory(ctx.cwd);
     if (!obsidianVault) return;
 
@@ -400,10 +442,13 @@ export default function obsidianWelcome(pi: ExtensionAPI): void {
     ctx.setTimeout(() => {
       ctx.ui.setWidget(
         "obsidian-welcome",
-        (tui) => {
+        (ui) => {
           const welcome = new ObsidianWelcome(model, provider, obsidianVault, info);
-          welcome.playIntro(() => tui.requestComponentRender(welcome));
-          return welcome;
+          welcome.playIntro(bindRequestRender(ui));
+          return {
+            render: (width: number) => welcome.render(width),
+            dispose: () => welcome.dispose(),
+          };
         },
         { placement: "aboveEditor" },
       );
