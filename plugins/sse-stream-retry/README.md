@@ -36,3 +36,7 @@ After the fifth consecutive abort it gives up and reports the failure instead of
 bun test
 bun run typecheck
 ```
+
+## Changes in 0.1.1
+
+- Reload settings on session_switch and cancel pending retry timers on switch and shutdown.

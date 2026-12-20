@@ -3,7 +3,6 @@ import type { LintRuleOutcome } from "@commitlint/types";
 import {
 	HEADER_PREVIEW_LIMIT,
 	formatBlockReason,
-	formatBrokenConfigWarning,
 	formatHeaderPreview,
 	formatLintErrors,
 } from "../src/format.ts";
@@ -263,51 +262,6 @@ describe("formatLintErrors", () => {
 	});
 });
 
-// ---------------------------------------------------------------------------
-// formatBrokenConfigWarning
-// ---------------------------------------------------------------------------
-
-describe("formatBrokenConfigWarning", () => {
-	test("states that linting was skipped", () => {
-		const result = formatBrokenConfigWarning("Cannot find module 'bad-plugin'", "/repo");
-		expect(result.toLowerCase()).toContain("linting was skipped");
-	});
-
-	test("states the commit may have already executed", () => {
-		const result = formatBrokenConfigWarning("SyntaxError: unexpected token", "/repo");
-		expect(result.toLowerCase()).toContain("may have already executed");
-	});
-
-	test("includes the worktree root", () => {
-		const result = formatBrokenConfigWarning("Cannot find module", "/workspace/my-repo");
-		expect(result).toContain("/workspace/my-repo");
-	});
-
-	test("includes the config error message", () => {
-		const result = formatBrokenConfigWarning("Cannot find module '@scope/bad-plugin'", "/repo");
-		expect(result).toContain("Cannot find module '@scope/bad-plugin'");
-	});
-
-	test("does not contain retry language", () => {
-		const result = formatBrokenConfigWarning("parse error", "/repo");
-		const lower = result.toLowerCase();
-		expect(lower).not.toContain("try again");
-		expect(lower).not.toContain("retry");
-		expect(lower).not.toContain("re-run");
-		expect(lower).not.toContain("rerun");
-		expect(lower).not.toContain("please run");
-	});
-
-	test("instructs the user to fix the config, not to retry the commit", () => {
-		const result = formatBrokenConfigWarning("Cannot resolve extends", "/repo");
-		expect(result.toLowerCase()).toContain("fix");
-	});
-
-	test("is a warning, not a block — does not say 'blocked'", () => {
-		const result = formatBrokenConfigWarning("some error", "/repo");
-		expect(result.toLowerCase()).not.toContain("blocked");
-	});
-});
 
 // ---------------------------------------------------------------------------
 // HEADER_PREVIEW_LIMIT export

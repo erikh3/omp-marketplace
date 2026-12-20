@@ -139,4 +139,16 @@ describe("hai-jwt-retry", () => {
 		expect(sendUserMessage).not.toHaveBeenCalled();
 		expect(context.ui.notify).not.toHaveBeenCalled();
 	});
+
+	test("session_switch resets the failure counter", async () => {
+		const { handlers, sendUserMessage } = makeApi();
+		const context = makeContext();
+		await start(handlers, context);
+		const event = failedTurn("invalid_encrypted_content");
+		for (let attempt = 0; attempt < 4; attempt++) handlers.get("turn_end")?.(event, context);
+		expect(sendUserMessage).toHaveBeenCalledTimes(3);
+		await handlers.get("session_switch")?.({}, context);
+		handlers.get("turn_end")?.(event, context);
+		expect(sendUserMessage).toHaveBeenCalledTimes(4);
+	});
 });

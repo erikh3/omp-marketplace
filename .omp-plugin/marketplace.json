@@ -33,7 +33,7 @@
     },
     {
       "name": "obsidian-welcome",
-      "description": "Animated Obsidian-aware welcome screen that activates only when omp runs inside an Obsidian vault.",
+      "description": "Animated Obsidian-aware welcome screen that activates only when omp runs inside an Obsidian vault, on a fresh session with no recorded messages.",
       "source": "./obsidian-welcome",
       "category": "productivity",
       "homepage": "https://github.com/erikh3/omp-marketplace/tree/main/plugins/obsidian-welcome"

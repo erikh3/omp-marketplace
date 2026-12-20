@@ -157,7 +157,7 @@ export type ConfigLoadResult =
 	| {
 			/**
 			 * A repository commitlint config file was detected but could not be loaded.
-			 * Linting is skipped for this Bash call; Bash still executes.
+			 * The commit candidate is blocked (fail-closed).
 			 */
 			readonly kind: "broken-repository-config";
 			readonly error: unknown;
@@ -188,16 +188,3 @@ export interface CommitLintResult {
 	readonly warnings: readonly LintRuleOutcome[];
 }
 
-// ---------------------------------------------------------------------------
-// Pending warning
-// ---------------------------------------------------------------------------
-
-/**
- * A deferred broken-repository-config warning stored in the extension factory
- * closure until the matching `tool_result` arrives.
- */
-export interface PendingWarning {
-	readonly toolCallId: string;
-	/** Pre-formatted warning text to prepend to the tool result content. */
-	readonly formattedRepoConfigError: string;
-}

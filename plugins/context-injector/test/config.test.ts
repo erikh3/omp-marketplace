@@ -113,7 +113,7 @@ describe("loadMergedConfig", () => {
 			'inject:\n  - path: "skill://user-skill"\n',
 		);
 		expect(loadMergedConfig(projectDir)).toEqual({
-			inject: [{ path: "skill://user-skill" }],
+			inject: [{ path: "skill://user-skill", scope: "user" }],
 		});
 	});
 
@@ -123,7 +123,7 @@ describe("loadMergedConfig", () => {
 			'inject:\n  - path: "skill://project-skill"\n',
 		);
 		expect(loadMergedConfig(projectDir)).toEqual({
-			inject: [{ path: "skill://project-skill" }],
+			inject: [{ path: "skill://project-skill", scope: "project" }],
 		});
 	});
 
@@ -139,7 +139,9 @@ describe("loadMergedConfig", () => {
 		const result = loadMergedConfig(projectDir);
 		expect(result.inject).toHaveLength(2);
 		expect(result.inject[0]?.path).toBe("skill://project-skill");
+		expect(result.inject[0]?.scope).toBe("project");
 		expect(result.inject[1]?.path).toBe("skill://user-skill");
+		expect(result.inject[1]?.scope).toBe("user");
 	});
 
 	test("skips invalid user config and returns project config", () => {

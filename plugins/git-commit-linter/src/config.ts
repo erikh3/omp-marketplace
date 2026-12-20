@@ -13,8 +13,6 @@ import load from "@commitlint/load";
 import conventionalConfig from "@commitlint/config-conventional";
 import createConventionalPreset from "conventional-changelog-conventionalcommits";
 import type { UserConfig, QualifiedConfig } from "@commitlint/types";
-import { cosmiconfig } from "cosmiconfig";
-import { TypeScriptLoader } from "cosmiconfig-typescript-loader";
 import { parse as parseJsonc, type ParseError } from "jsonc-parser";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -43,24 +41,25 @@ async function conventionalSeed(): Promise<UserConfig> {
 	};
 }
 
-/**
- * Standard commitlint cosmiconfig search places — must match what
- * @commitlint/load uses internally so detection and loading agree.
- */
-const COMMITLINT_SEARCH_PLACES = [
+/** Non-executable commitlint config places that may be loaded safely. */
+const NON_EXECUTABLE_SEARCH_PLACES = [
 	"package.json",
 	".commitlintrc",
 	".commitlintrc.json",
 	".commitlintrc.yaml",
 	".commitlintrc.yml",
-	".commitlintrc.js",
-	".commitlintrc.ts",
-	".commitlintrc.cjs",
-	".commitlintrc.mjs",
 	".config/commitlintrc",
 	".config/commitlintrc.json",
 	".config/commitlintrc.yaml",
 	".config/commitlintrc.yml",
+];
+
+/** Executable commitlint config places skipped by default (never loaded). */
+const EXECUTABLE_SEARCH_PLACES = [
+	".commitlintrc.js",
+	".commitlintrc.ts",
+	".commitlintrc.cjs",
+	".commitlintrc.mjs",
 	".config/commitlintrc.js",
 	".config/commitlintrc.ts",
 	".config/commitlintrc.cjs",
@@ -123,18 +122,19 @@ export async function loadConfig(repoRoot: string): Promise<ConfigLoadResult> {
 	}
 
 	// Step 2: Detect whether a repository commitlint config exists.
-	let repoConfigFound: boolean;
+	let repoConfigKind: "non-executable" | "executable" | "none";
 	try {
-		repoConfigFound = await detectRepoConfig(repoRoot);
+		repoConfigKind = detectRepoConfig(repoRoot);
 	} catch (error) {
-		// Detection failure is treated as broken-repository-config (fail-open).
+		// Detection failure is broken-repository-config (fail-closed for commit candidates).
 		return { kind: "broken-repository-config", error };
 	}
 
-	// Step 3a: Repository config detected — call load with empty seed so
-	// @commitlint/load reads the repo file. Any load failure is
-	// broken-repository-config (fail-open for the Bash call).
-	if (repoConfigFound) {
+	// Executable repository configs are skipped by default: fall back to the
+	// plugin default config instead of executing repository code.
+	// Step 3a: Non-executable repository config detected — load it. Any load
+	// failure is broken-repository-config (fail-closed for the Bash call).
+	if (repoConfigKind === "non-executable") {
 		let repoQualified: QualifiedConfig;
 		try {
 			repoQualified = await load({}, { cwd: repoRoot });
@@ -174,24 +174,17 @@ export async function loadConfig(repoRoot: string): Promise<ConfigLoadResult> {
 // Repository config detection
 // ---------------------------------------------------------------------------
 
-/**
- * Check whether the repository root contains a commitlint config file.
- * Creates a fresh cosmiconfig explorer on every call (no cache).
- *
- * An empty config file (e.g. `{}`) is still a valid repository policy and is
- * treated as present. Only a missing file (null result) counts as absent.
- */
-async function detectRepoConfig(repoRoot: string): Promise<boolean> {
-	const explorer = cosmiconfig("commitlint", {
-		searchPlaces: COMMITLINT_SEARCH_PLACES,
-		loaders: {
-			".ts": TypeScriptLoader(),
-		},
-		stopDir: repoRoot,
-	});
+type RepoConfigKind = "non-executable" | "executable" | "none";
 
-	const result = await explorer.search(repoRoot);
-	return result !== null;
+/** Check repository root for commitlint config files without loading them. */
+function detectRepoConfig(repoRoot: string): RepoConfigKind {
+	if (NON_EXECUTABLE_SEARCH_PLACES.some((place) => existsSync(join(repoRoot, place)))) {
+		return "non-executable";
+	}
+	if (EXECUTABLE_SEARCH_PLACES.some((place) => existsSync(join(repoRoot, place)))) {
+		return "executable";
+	}
+	return "none";
 }
 
 // ---------------------------------------------------------------------------
