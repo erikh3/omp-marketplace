@@ -25,3 +25,7 @@ The endpoint check prevents matching errors from other OpenAI-compatible provide
 bun test
 bun run typecheck
 ```
+
+## Changes in 0.2.1
+
+- Reload settings on session_switch, cancel pending retry timers on switch and shutdown, and reset the failure counter on non-HAI errors.

@@ -127,8 +127,19 @@ export default function haiProxyCompanion(pi: ExtensionAPI): void {
 	});
 
 	pi.on("session_start", async (_event, ctx) => {
-		config = await loadConfig();
+		config = await loadConfig(ctx.cwd);
 		ledger = loadLedger(ledgerPath());
+		sessionEstimateEur = 0;
+		previousContextTokens = undefined;
+		contextGrowthTokens = undefined;
+		warnedThresholds = new Set();
+		capExitRequested = false;
+		refreshWidget(ctx);
+	});
+
+	pi.on("session_switch", async (_event, ctx) => {
+		config = await loadConfig(ctx.cwd);
+		// Keep the shared daily/monthly ledger; reset only session-scoped state.
 		sessionEstimateEur = 0;
 		previousContextTokens = undefined;
 		contextGrowthTokens = undefined;

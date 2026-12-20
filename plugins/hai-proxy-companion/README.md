@@ -29,7 +29,7 @@ Plugin settings:
 | `proxyPort` | `6655` | HAI Proxy port. |
 | `dailyBudgetEur` | `50` | Advisory daily estimate budget. |
 | `monthlyBudgetEur` | `500` | Advisory monthly estimate budget. |
-| `warningPercentages` | `[50, 80]` | One notification per daily threshold. |
+| `warningPercentages` | `"[50, 80]"` | JSON array string. One notification per daily threshold. Legacy array overrides are still accepted. |
 | `contextGrowthWarningTokens` | `100000` | Warn when one completed HAI turn grows context by at least this many tokens. |
 
 ## Limits
@@ -47,3 +47,7 @@ The local companion sees only omp requests after it starts. To include existing 
 ```
 
 The companion adds that baseline to its local estimate until UTC day or month rollover. Re-run the command whenever the external HAI total changes.
+
+## Changes in 0.2.0
+
+- `warningPercentages` is a string setting with JSON parsing; legacy array overrides still work. Reload settings on `session_switch`, resetting session estimate, context baseline, and warning thresholds while keeping the shared ledger.
