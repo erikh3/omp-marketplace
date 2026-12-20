@@ -23,8 +23,6 @@ import type {
 	ExtensionContext,
 	ToolCallEvent,
 	ToolCallEventResult,
-	ToolResultEvent,
-	ToolResultEventResult,
 } from "@oh-my-pi/pi-coding-agent";
 import { isToolCallEventType as isToolCallEventTypeFn } from "@oh-my-pi/pi-coding-agent/extensibility/extensions";
 
@@ -40,38 +38,8 @@ import { lintCommit } from "./lint.ts";
 import {
 	formatBlockReason,
 	formatLintErrors,
-	formatBrokenConfigWarning,
 } from "./format.ts";
 
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
-/**
- * Maximum number of pending warning entries retained at once.
- * When this limit is reached the oldest entry is evicted before inserting a
- * new one, keeping the Map bounded even if tool_result events never arrive.
- */
-const MAX_PENDING_WARNINGS = 256;
-
-/**
- * How long a pending warning is kept alive waiting for its tool_result, in
- * milliseconds. After this the entry is dropped and the warning is silently
- * lost — this is the fail-open path for a result that never arrives.
- */
-const PENDING_WARNING_TTL_MS = 5 * 60 * 1000; // 5 minutes
-
-// ---------------------------------------------------------------------------
-// Pending warning store
-// ---------------------------------------------------------------------------
-
-/** A pending broken-repo-config warning waiting for its tool_result. */
-interface StoredWarning {
-	/** Pre-formatted text to prepend to the matching tool_result content. */
-	text: string;
-	/** Managed-timer handle for auto-expiry. */
-	timer: Timer;
-}
 
 // ---------------------------------------------------------------------------
 // Commit-candidate scan
@@ -168,48 +136,10 @@ function containsCommitCandidate(command: string): boolean {
 // ---------------------------------------------------------------------------
 
 export default function gitCommitLinterExtension(pi: ExtensionAPI): void {
-	/** Bounded map of toolCallId → stored warning. */
-	const pendingWarnings = new Map<string, StoredWarning>();
-
 	// -----------------------------------------------------------------------
-	// Helpers
+	// tool_call handler
 	// -----------------------------------------------------------------------
 
-	/** Insert a pending warning, evicting the oldest entry when at capacity. */
-	function storePendingWarning(
-		toolCallId: string,
-		text: string,
-		ctx: ExtensionContext,
-	): void {
-		// Evict oldest entry when at capacity (Map preserves insertion order).
-		while (pendingWarnings.size >= MAX_PENDING_WARNINGS) {
-			const oldestKey = pendingWarnings.keys().next().value;
-			if (oldestKey === undefined) break;
-			const oldest = pendingWarnings.get(oldestKey);
-			if (oldest !== undefined) ctx.clearTimer(oldest.timer);
-			pendingWarnings.delete(oldestKey);
-		}
-
-		const timer = ctx.setTimeout(() => {
-			pendingWarnings.delete(toolCallId);
-		}, PENDING_WARNING_TTL_MS);
-
-		pendingWarnings.set(toolCallId, { text, timer });
-	}
-
-	/** Consume and return a pending warning, cancelling its expiry timer. */
-	function consumePendingWarning(
-		toolCallId: string,
-		ctx: ExtensionContext,
-	): string | undefined {
-		const entry = pendingWarnings.get(toolCallId);
-		if (entry === undefined) return undefined;
-		ctx.clearTimer(entry.timer);
-		pendingWarnings.delete(toolCallId);
-		return entry.text;
-	}
-
-	// -----------------------------------------------------------------------
 	// tool_call handler
 	// -----------------------------------------------------------------------
 
@@ -297,36 +227,25 @@ export default function gitCommitLinterExtension(pi: ExtensionAPI): void {
 			}
 		}
 
-		// Step 4b: Any broken-repository-config? Skip all linting, allow Bash,
-		// store a combined warning.
+		// Step 4b: Any broken-repository-config? Block the commit candidate (fail-closed).
 		const brokenRoots = [...configResults.entries()].filter(
 			([, result]) => result.kind === "broken-repository-config",
 		);
 
 		if (brokenRoots.length > 0) {
-			// Build a combined warning across all broken roots.
-			const warningParts = brokenRoots.map(([root, result]) => {
+			const details = brokenRoots.map(([root, result]) => {
 				const errMsg =
 					result.kind === "broken-repository-config"
 						? result.error instanceof Error
 							? result.error.message
 							: String(result.error)
 						: "unknown error";
-				return formatBrokenConfigWarning(errMsg, root);
-			});
-			const combinedWarning = warningParts.join("\n\n");
-
-			storePendingWarning(toolCallId, combinedWarning, ctx);
-			ctx.ui.notify(
-				`git-commit-linter: linting skipped — broken repo config in ${brokenRoots.map(([r]) => r).join(", ")}`,
-				"warning",
-			);
-			pi.logger.warn(
-				"git-commit-linter: broken repo config, linting skipped for call",
-				{ toolCallId, roots: brokenRoots.map(([r]) => r).join(", ") },
-			);
-			// Allow Bash to proceed.
-			return;
+				return `${root}: ${errMsg}`;
+			}).join("; ");
+			return {
+				block: true,
+				reason: formatBlockReason(`Broken repository config, commit blocked: ${details}`, rawCommand),
+			};
 		}
 
 		// Step 5: Lint every `lint` resolution.
@@ -355,33 +274,4 @@ export default function gitCommitLinterExtension(pi: ExtensionAPI): void {
 		// All checks passed — allow Bash.
 	});
 
-	// -----------------------------------------------------------------------
-	// tool_result handler
-	// -----------------------------------------------------------------------
-
-	pi.on("tool_result", (event: ToolResultEvent, ctx: ExtensionContext): ToolResultEventResult | void => {
-		// Only process Bash results.
-		if (event.toolName !== "bash") return;
-
-		const warning = consumePendingWarning(event.toolCallId, ctx);
-		if (warning === undefined) return;
-
-		// Prepend the warning to the existing content with a blank line separator.
-		const warningContent = { type: "text" as const, text: warning + "\n" };
-		return {
-			content: [warningContent, ...event.content],
-		};
-	});
-
-	// -----------------------------------------------------------------------
-	// session_shutdown handler
-	// -----------------------------------------------------------------------
-
-	pi.on("session_shutdown", (_event, ctx) => {
-		// Cancel all outstanding expiry timers and drain the map.
-		for (const [, entry] of pendingWarnings) {
-			ctx.clearTimer(entry.timer);
-		}
-		pendingWarnings.clear();
-	});
 }

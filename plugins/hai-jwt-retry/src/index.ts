@@ -90,15 +90,36 @@ function retryCause(errorMessage: unknown): RetryCause | undefined {
 export default function haiJwtRetry(pi: ExtensionAPI): void {
 	let config: Config = DEFAULTS;
 	let consecutiveFailures = 0;
+	let pendingTimer: Timer | undefined;
 
-	pi.on("session_start", async (_event, _ctx) => {
+	const cancelPendingRetry = (ctx: { clearTimer?: (timer: Timer) => void }): void => {
+		if (pendingTimer !== undefined) {
+			ctx.clearTimer?.(pendingTimer);
+			pendingTimer = undefined;
+		}
+	};
+
+	const reload = async (cwd: string, clearTimerCtx?: { clearTimer?: (timer: Timer) => void }): Promise<void> => {
+		if (clearTimerCtx) cancelPendingRetry(clearTimerCtx);
 		try {
-			const settings = await getPluginSettings("hai-jwt-retry", process.cwd());
+			const settings = await getPluginSettings("hai-jwt-retry", cwd);
 			config = loadConfig(settings as Record<string, unknown>);
 		} catch {
 			config = DEFAULTS;
 		}
 		consecutiveFailures = 0;
+	};
+
+	pi.on("session_start", async (_event, ctx) => {
+		await reload(ctx.cwd, ctx);
+	});
+
+	pi.on("session_switch", async (_event, ctx) => {
+		await reload(ctx.cwd, ctx);
+	});
+
+	pi.on("session_shutdown", (_event, ctx) => {
+		cancelPendingRetry(ctx);
 	});
 
 	pi.on("turn_end", (event: TurnEndEvent, ctx) => {
@@ -113,8 +134,10 @@ export default function haiJwtRetry(pi: ExtensionAPI): void {
 		}
 
 		const model = ctx.models.current();
-		if (!isHaiEndpoint(model?.baseUrl, config)) return;
-
+		if (!isHaiEndpoint(model?.baseUrl, config)) {
+			consecutiveFailures = 0;
+			return;
+		}
 		const cause = retryCause(message.errorMessage);
 		if (!cause) {
 			consecutiveFailures = 0;
@@ -144,7 +167,8 @@ export default function haiJwtRetry(pi: ExtensionAPI): void {
 			return;
 		}
 
-		ctx.setTimeout(() => {
+		pendingTimer = ctx.setTimeout(() => {
+			pendingTimer = undefined;
 			pi.sendUserMessage(".");
 		}, delay);
 	});

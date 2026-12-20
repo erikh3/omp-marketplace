@@ -1,6 +1,6 @@
 {
   "name": "context-injector",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Inject skills and arbitrary file contents into the LLM context at agent-start time. Configurable via context-injector.yml. Supports skill:// URIs, globs, per-entry once/display flags, and both user and project scopes.",
   "private": true,
   "omp": {

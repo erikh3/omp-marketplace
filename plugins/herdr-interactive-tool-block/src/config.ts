@@ -22,16 +22,30 @@ export const DEFAULT_CONFIG: BlockConfig = {
 	rules: {},
 };
 
+/** Parse a comma-separated string setting or a legacy array override. */
 export function stringList(value: unknown): readonly string[] | undefined {
+	if (typeof value === "string") {
+		const valid = value.split(",").map((entry) => entry.trim()).filter((entry) => entry.length > 0);
+		return valid.length > 0 ? [...new Set(valid)] : undefined;
+	}
 	if (!Array.isArray(value)) return undefined;
 	const valid = value.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0);
 	return valid.length > 0 ? [...new Set(valid.map(entry => entry.trim()))] : undefined;
 }
 
+/** Parse rules from the JSON string setting form or a legacy object override. */
 export function ruleToggles(value: unknown): Record<string, boolean> {
+	let raw: unknown = value;
+	if (typeof value === "string") {
+		try {
+			raw = JSON.parse(value) as unknown;
+		} catch {
+			return {};
+		}
+	}
 	const toggles: Record<string, boolean> = {};
-	if (value && typeof value === "object" && !Array.isArray(value)) {
-		for (const [id, flag] of Object.entries(value as Record<string, unknown>)) {
+	if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+		for (const [id, flag] of Object.entries(raw as Record<string, unknown>)) {
 			if (typeof flag === "boolean") toggles[id] = flag;
 		}
 	}

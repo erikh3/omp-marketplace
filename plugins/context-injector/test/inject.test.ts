@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import * as realPiCodingAgent from "@oh-my-pi/pi-coding-agent";
 import type { Skill } from "@oh-my-pi/pi-coding-agent";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -22,7 +22,7 @@ mock.module("@oh-my-pi/pi-coding-agent", () => ({
 	buildSkillPromptMessage,
 }));
 
-const { skillNameOf, buildFileContent, buildSection } = await import("../src/inject.ts");
+const { skillNameOf, buildFileContent, buildSection, isPathInsideRoot, MAX_TOTAL_BYTES } = await import("../src/inject.ts");
 
 const logger = {
 	debug: mock(() => {}),
@@ -127,6 +127,36 @@ describe("buildFileContent", () => {
 	test("returns null for glob matching zero files", () => {
 		const result = buildFileContent(join(tmpDir, "*.nonexistent-ext-xyz"));
 		expect(result).toBeNull();
+	});
+
+	test("confines project entries to repo root", () => {
+		const inside = join(tmpDir, "inside.md");
+		writeFileSync(inside, "inside content");
+		expect(buildFileContent(inside, { repoRoot: tmpDir })).toBe("inside content");
+	});
+
+	test("rejects paths outside repo root", () => {
+		const outside = join(tmpdir(), "outside-ctx-test.md");
+		writeFileSync(outside, "outside content");
+		try {
+			expect(buildFileContent(outside, { repoRoot: tmpDir })).toBeNull();
+			expect(buildFileContent(outside)).toBe("outside content");
+		} finally {
+			rmSync(outside, { force: true });
+		}
+	});
+
+	test("rejects symlinks escaping repo root", () => {
+		const target = join(tmpdir(), "target-ctx-test.md");
+		writeFileSync(target, "secret");
+		const link = join(tmpDir, "link.md");
+		symlinkSync(target, link);
+		try {
+			expect(buildFileContent(link, { repoRoot: tmpDir })).toBeNull();
+		} finally {
+			rmSync(link, { force: true });
+			rmSync(target, { force: true });
+		}
 	});
 
 	// Cleanup after each test

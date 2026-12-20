@@ -31,6 +31,7 @@ For catalog-only or marketplace-documentation changes, run `bun scripts/validate
 - Local plugin versions come from `package.json`; do not duplicate them in the catalog.
 - Bump a local plugin version whenever installed plugin content changes.
 - Pin external Git sources to an exact Git commit SHA.
+- Committed `bun.lock` files must resolve packages only from the official npm registry (`registry.npmjs.org`). Regenerate lockfiles with the public registry flag.
 - Update the root README when adding, removing, or renaming a catalog entry.
 - Update the nearest plugin README when behavior, configuration, or development commands change.
 - Use Conventional Commits. Use the plugin name as scope for plugin-specific changes.

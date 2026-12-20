@@ -62,6 +62,14 @@ export default function herdrInteractiveToolBlock(pi: ExtensionAPI): void {
 		await rebuildEngine();
 	});
 
+	pi.on("session_switch", async (_event, ctx) => {
+		config = await loadConfig(ctx.cwd).catch(error => {
+			warn(`failed to load settings: ${error instanceof Error ? error.message : String(error)}`);
+			return config;
+		});
+		await rebuildEngine();
+	});
+
 	pi.on("tool_call", (event: ToolCallEvent, ctx) => {
 		if (!activate(ctx)) return;
 		const intent = "intent" in event.input && typeof event.input.intent === "string" ? event.input.intent : undefined;

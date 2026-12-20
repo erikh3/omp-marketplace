@@ -34,15 +34,36 @@ function extractErrorText(errorMessage: unknown): string {
 export default function sseStreamRetry(pi: ExtensionAPI): void {
 	let config: Config = DEFAULTS;
 	let consecutiveFailures = 0;
+	let pendingTimer: Timer | undefined;
 
-	pi.on("session_start", async (_event, _ctx) => {
+	const cancelPendingRetry = (ctx: { clearTimer: (timer: Timer) => void }): void => {
+		if (pendingTimer !== undefined) {
+			ctx.clearTimer(pendingTimer);
+			pendingTimer = undefined;
+		}
+	};
+
+	const reload = async (cwd: string, clearTimerCtx?: { clearTimer: (timer: Timer) => void }): Promise<void> => {
+		if (clearTimerCtx) cancelPendingRetry(clearTimerCtx);
 		try {
-			const settings = await getPluginSettings("sse-stream-retry", process.cwd());
+			const settings = await getPluginSettings("sse-stream-retry", cwd);
 			config = { enabled: (settings as Record<string, unknown>)["enabled"] !== false };
 		} catch {
 			config = DEFAULTS;
 		}
 		consecutiveFailures = 0;
+	};
+
+	pi.on("session_start", async (_event, ctx) => {
+		await reload(ctx.cwd, ctx);
+	});
+
+	pi.on("session_switch", async (_event, ctx) => {
+		await reload(ctx.cwd, ctx);
+	});
+
+	pi.on("session_shutdown", (_event, ctx) => {
+		cancelPendingRetry(ctx);
 	});
 
 	pi.on("turn_end", (event: TurnEndEvent, ctx) => {
@@ -84,7 +105,8 @@ export default function sseStreamRetry(pi: ExtensionAPI): void {
 			return;
 		}
 
-		ctx.setTimeout(() => {
+		pendingTimer = ctx.setTimeout(() => {
+			pendingTimer = undefined;
 			pi.sendUserMessage(".");
 		}, delay);
 	});
