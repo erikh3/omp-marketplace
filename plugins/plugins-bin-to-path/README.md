@@ -3,8 +3,12 @@
 Puts each enabled plugin's `bin/` directory on the Bash `PATH`, so bundled
 executables such as `bg-gradle` and `session-inspect` run by bare name under omp.
 
-Unlike Claude Code, omp does **not** natively add plugin `bin/` dirs to the Bash
-tool's `PATH`. This extension fills that gap.
+Claude Code puts plugin `bin/` directories on the Bash `PATH` automatically.
+OMP does not. This plugin restores that behavior for OMP, for both user and
+project plugins: it calls `getEnabledPlugins(ctx.cwd)`, which enumerates the
+user plugins root and, when a project anchor exists, the project root at
+`<projectAnchor>/.omp/plugins`. Project entries shadow user entries with the
+same package name.
 
 ## Install
 
@@ -22,10 +26,9 @@ OMP's Bash executor gets its base environment from a process-wide cached
 `getShellConfig()` object. Mutating only `process.env.PATH` is insufficient
 because the shell environment was captured before extensions loaded.
 
-The extension discovers both marketplace-installed plugins from
-`installed_plugins.json` and locally linked plugins from `omp-plugins.lock.json`
-plus `node_modules/`. It updates both environment locations during factory
-initialization:
+The extension discovers enabled plugins through `getEnabledPlugins(ctx.cwd)`
+on `session_start`, so user and project plugins are both covered without
+hand-built root resolution. It updates both environment locations:
 
 1. `pi.pi.settings.getShellConfig().env.PATH` supplies the Bash tool and `!`
    commands.
@@ -39,3 +42,7 @@ inside those sessions.
 
 The mutation is idempotent. Existing PATH entries retain their order, and each
 enabled plugin `bin/` directory is added at most once.
+
+## Changes in 1.2.0
+
+- Discover plugins with `getEnabledPlugins(ctx.cwd)` instead of reading `installed_plugins.json` and `omp-plugins.lock.json` directly, so project-scoped plugins are included.

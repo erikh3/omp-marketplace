@@ -19,7 +19,7 @@
     },
     {
       "name": "plugins-bin-to-path",
-      "description": "Puts each enabled Claude Code plugin's bin/ directory on the Bash tool PATH, so bundled executables run by bare name under omp.",
+      "description": "Puts each enabled plugin's bin/ directory (user and project plugins) on the Bash tool PATH, so bundled executables run by bare name. OMP does not do this natively.",
       "source": "./plugins-bin-to-path",
       "category": "development",
       "homepage": "https://github.com/erikh3/omp-marketplace/tree/main/plugins/plugins-bin-to-path"
