@@ -53,6 +53,7 @@ A local source is any path starting with `./`, `~/`, or `/` that contains
 | [`hai-jwt-retry`](plugins/hai-jwt-retry) | Retries the current turn when HAI Proxy returns an expired-JWT or invalid encrypted-content error. |
 | [`sse-stream-retry`](plugins/sse-stream-retry) | Auto-continues the current turn when the model stream aborts with an `Error while iterating over SSE stream` failure. Immediate-first backoff ladder (0, 1, 3, 5, 10s), resets on recovery, then gives up. |
 | [`gpt6-context-warning`](plugins/gpt6-context-warning) | Warns when the main OMP session's estimated used context reaches a configurable token threshold. Shows one compact row below the editor and suggests `/compact`. |
+| [`omlx-prefill`](plugins/omlx-prefill) | Shows live prompt-processing elapsed time with an estimated percentage, then retrospective prefill tok/s, for `omlx/*` models. Shows one compact row below the editor. |
 | [`qwen-worker`](plugins/qwen-worker) | Named local Qwen worker agent for bounded repository tasks. Uses a configurable `qwen` model role with an explicit built-in tool list; no MCP, memory, or advisor by default. Delegation guidance is a separate host instruction file, not shipped by this plugin. |
 
 ## Install a plugin
