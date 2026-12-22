@@ -1,11 +1,11 @@
 {
 	"name": "omlx-prefill",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "Shows live prompt-processing elapsed time with an estimated percentage, then retrospective prefill tok/s, for omlx models.",
 	"private": true,
 	"omp": {
 		"extensions": [
-			"./src/index.ts"
+			"./src/omlx-prefill.ts"
 		],
 		"settings": {
 			"enabled": {
