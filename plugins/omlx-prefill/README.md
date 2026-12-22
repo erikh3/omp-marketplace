@@ -25,6 +25,7 @@ The retrospective rate counts `usage.input + usage.cacheWrite`, because cached p
 - The first streamed token may be hidden reasoning, so the boundary is time to first token, not pure prefill time. The measured interval also includes queueing and model load on a cold start.
 - Only `omlx` provider models are shown. Other providers, subagents, and non-TUI modes get no row.
 - The learned rate is kept in memory only and resets on restart.
+- The entry file must keep the plugin name (`src/omlx-prefill.ts`). OMP names an `index.ts` extension module after its parent directory, so `src/index.ts` shows as `src` in the Extension Control Center.
 
 ## Configuration
 

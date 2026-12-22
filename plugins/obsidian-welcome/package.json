@@ -1,11 +1,11 @@
 {
   "name": "obsidian-welcome",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Animated Obsidian-aware welcome screen for omp.",
   "private": true,
   "omp": {
     "extensions": [
-      "./src/index.ts"
+      "./src/obsidian-welcome.ts"
     ]
   },
   "scripts": {

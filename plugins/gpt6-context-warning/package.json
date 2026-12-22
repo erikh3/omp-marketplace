@@ -1,11 +1,11 @@
 {
   "name": "gpt6-context-warning",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Warns when the main OMP session's estimated used context reaches a configurable token threshold, showing one compact row below the editor.",
   "private": true,
   "omp": {
     "extensions": [
-      "./src/index.ts"
+      "./src/gpt6-context-warning.ts"
     ],
     "settings": {
       "enabled": {

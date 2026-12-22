@@ -1,11 +1,11 @@
 {
   "name": "git-commit-linter",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "OMP extension that validates model-issued git commit messages against commitlint rules before Bash executes.",
   "private": true,
   "omp": {
     "extensions": [
-      "./src/index.ts"
+      "./src/git-commit-linter.ts"
     ]
   },
   "scripts": {

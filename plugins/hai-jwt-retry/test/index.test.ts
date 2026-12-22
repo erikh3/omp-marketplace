@@ -6,7 +6,7 @@ const getPluginSettings = mock(async () => ({}));
 mock.module("@oh-my-pi/pi-coding-agent/extensibility/plugins", () => ({ getPluginSettings }));
 
 // The settings dependency must be mocked before loading the extension.
-const { default: haiJwtRetry } = await import("../src/index.ts");
+const { default: haiJwtRetry } = await import("../src/hai-jwt-retry.ts");
 
 interface Context {
 	models: { current: () => { baseUrl: string } };

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { truncate, visibleWidth } from "../src/index.ts";
-import { bindRequestRender, isEmptySession, supportsTrueColor } from "../src/index.ts";
+import { truncate, visibleWidth } from "../src/obsidian-welcome.ts";
+import { bindRequestRender, isEmptySession, supportsTrueColor } from "../src/obsidian-welcome.ts";
 
 describe("bindRequestRender", () => {
   test("invokes requestRender with its receiver", () => {

@@ -6,7 +6,7 @@ const getPluginSettings = mock(async (_name: string, _cwd: string): Promise<Reco
 mock.module("@oh-my-pi/pi-coding-agent/extensibility/plugins", () => ({ getPluginSettings }));
 
 // Static import cannot work: mock.module must run before the plugin module is evaluated.
-const { default: omlxPrefill } = await import("../src/index.ts");
+const { default: omlxPrefill } = await import("../src/omlx-prefill.ts");
 
 interface ModelStub {
 	id: string;

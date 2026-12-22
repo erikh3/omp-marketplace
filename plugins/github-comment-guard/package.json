@@ -1,11 +1,11 @@
 {
   "name": "github-comment-guard",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "description": "Blocks pull request reviews and human-authored GitHub comment replies. Gate is on by default; inspect or change it with /github-comment-gate.",
   "private": true,
   "omp": {
     "extensions": [
-      "./src/index.ts"
+      "./src/github-comment-guard.ts"
     ],
     "settings": {
       "persistGateState": {

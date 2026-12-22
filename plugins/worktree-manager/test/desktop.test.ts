@@ -6,7 +6,7 @@ import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 
 import { AdvisoryTracker } from "../src/advisory.ts";
 import { selectBackend } from "../src/backends.ts";
-import worktreeManager from "../src/index.ts";
+import worktreeManager from "../src/worktree-manager.ts";
 import { IncidentStore } from "../src/incident-store.ts";
 import { WorktreeService } from "../src/worktree-service.ts";
 

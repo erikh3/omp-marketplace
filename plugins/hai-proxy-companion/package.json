@@ -1,11 +1,11 @@
 {
   "name": "hai-proxy-companion",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Shows HAI Proxy spend estimates and context growth, and exits cleanly when HAI returns DAILY_CAP_EXCEEDED.",
   "private": true,
   "omp": {
     "extensions": [
-      "./src/index.ts"
+      "./src/hai-proxy-companion.ts"
     ],
     "settings": {
       "enabled": { "type": "boolean", "default": true, "description": "Show HAI Proxy usage estimates" },

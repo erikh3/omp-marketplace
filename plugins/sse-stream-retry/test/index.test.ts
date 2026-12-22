@@ -6,7 +6,7 @@ const getPluginSettings = mock(async () => ({}));
 mock.module("@oh-my-pi/pi-coding-agent/extensibility/plugins", () => ({ getPluginSettings }));
 
 // The settings dependency must be mocked before loading the extension.
-const { default: sseStreamRetry } = await import("../src/index.ts");
+const { default: sseStreamRetry } = await import("../src/sse-stream-retry.ts");
 
 interface Context {
 	setTimeout(callback: () => void, delay: number): void;

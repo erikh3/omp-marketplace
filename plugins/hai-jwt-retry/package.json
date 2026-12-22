@@ -1,11 +1,11 @@
 {
   "name": "hai-jwt-retry",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Auto-retries transient HAI Proxy authentication and encrypted-reasoning failures.",
   "private": true,
   "omp": {
     "extensions": [
-      "./src/index.ts"
+      "./src/hai-jwt-retry.ts"
     ],
     "settings": {
       "enabled": { "type": "boolean", "default": true, "description": "Enable automatic retries for supported HAI Proxy failures" },

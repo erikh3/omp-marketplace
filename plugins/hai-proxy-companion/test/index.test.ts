@@ -8,7 +8,7 @@ const getAgentDir = mock(() => "/tmp/hai-proxy-companion-test");
 mock.module("@oh-my-pi/pi-coding-agent/extensibility/plugins", () => ({ getPluginSettings }));
 mock.module("@oh-my-pi/pi-coding-agent", () => ({ getAgentDir }));
 
-const { default: haiProxyCompanion } = await import("../src/index.ts");
+const { default: haiProxyCompanion } = await import("../src/hai-proxy-companion.ts");
 
 type Context = ReturnType<typeof makeContext>;
 type Handler = (event: Record<string, unknown>, ctx: Context) => unknown;

@@ -4,7 +4,7 @@ import type { ExecResult, ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-co
 import herdrSessionAgentNameSync, {
 	collisionSafeAgentName,
 	sessionTitleToAgentName,
-} from "../src/index.ts";
+} from "../src/herdr-session-agent-name-sync.ts";
 
 type Handler = (event: unknown, ctx: ExtensionContext) => Promise<unknown> | unknown;
 type TimerCallback = () => Promise<unknown> | unknown;

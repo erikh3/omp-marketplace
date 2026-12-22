@@ -1,7 +1,7 @@
 import { mkdir, rm, utimes } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import { renderWelcomePreview } from "../src/index.ts";
+import { renderWelcomePreview } from "../src/obsidian-welcome.ts";
 
 const PLUGIN_ROOT = dirname(import.meta.dir);
 const VAULT_PATH = join(PLUGIN_ROOT, "demo-vault");

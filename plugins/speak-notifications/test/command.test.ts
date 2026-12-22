@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { ExtensionAPI, ExtensionCommandContext, RegisteredCommand } from "@oh-my-pi/pi-coding-agent";
 import * as zod from "@oh-my-pi/omptype/zod";
 
-import speakNotifications from "../src/index.ts";
+import speakNotifications from "../src/speak-notifications.ts";
 
 function commandHarness() {
 	let command: Omit<RegisteredCommand, "name">;

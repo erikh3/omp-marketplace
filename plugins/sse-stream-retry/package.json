@@ -1,11 +1,11 @@
 {
   "name": "sse-stream-retry",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Auto-continues the turn when the model stream aborts with an SSE iteration error, using exponential backoff before giving up.",
   "private": true,
   "omp": {
     "extensions": [
-      "./src/index.ts"
+      "./src/sse-stream-retry.ts"
     ],
     "settings": {
       "enabled": { "type": "boolean", "default": true, "description": "Enable auto-continue on aborted SSE streams" }

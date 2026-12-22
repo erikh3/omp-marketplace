@@ -25,6 +25,7 @@ Local catalog entries use a relative source under `plugins/`. For each active lo
 - `package.json#version` is the version source; omit the redundant catalog `version`
 - every `package.json#omp.extensions` path must resolve inside the plugin directory
 - extension entry points use TypeScript or JavaScript and export an OMP extension factory
+- name the extension entry file after the plugin (`src/<plugin>.ts`), never `src/index.ts`. OMP names an extension module from its entry filename and uses the parent directory for `index.ts`, so `src/index.ts` shows as `src` in the Extension Control Center.
 - add or update the root README row when the catalog name or description changes
 - document behavior, configuration, development commands, and important boundaries in the plugin README
 
