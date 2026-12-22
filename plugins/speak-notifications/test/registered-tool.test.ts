@@ -35,7 +35,7 @@ mock.module("@oh-my-pi/pi-coding-agent/config/settings", () => ({ findScopedSett
 mock.module("@oh-my-pi/pi-catalog/compat/behavior", () => ({ roleDefaultModels: () => ({ speech: [] }) }));
 
 // The playback and host-setting mocks must exist before the extension loads.
-const { default: speakNotifications } = await import("../src/index.ts");
+const { default: speakNotifications } = await import("../src/speak-notifications.ts");
 
 type Handler = (event: unknown, ctx: ExtensionContext) => unknown;
 type ParametersWithParse = ToolDefinition["parameters"] & { parse(input: unknown): Record<string, unknown> };

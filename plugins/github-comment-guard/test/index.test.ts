@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { ExtensionAPI, ToolCallEvent } from "@oh-my-pi/pi-coding-agent";
 
-import commentGuard, { statusCardLines } from "../src/index.ts";
+import commentGuard, { statusCardLines } from "../src/github-comment-guard.ts";
 
 type ToolCallHandler = (event: ToolCallEvent) => Promise<unknown>;
 type CommandHandler = (args: string, ctx: { ui: { notify: (message: string, level: string) => void } }) => Promise<void>;

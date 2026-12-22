@@ -1,5 +1,5 @@
 /**
- * Tests for the git-commit-linter extension orchestrator (src/index.ts).
+ * Tests for the git-commit-linter extension orchestrator (src/git-commit-linter.ts).
  *
  * Every external dependency is replaced with a handler-map mock. No git
  * subprocesses, no disk I/O, no commitlint evaluation.
@@ -248,7 +248,7 @@ mock.module("@oh-my-pi/pi-coding-agent", () => ({
 }));
 
 // Import the extension after mocks are in place.
-const { default: gitCommitLinterExtension } = await import("../src/index.ts");
+const { default: gitCommitLinterExtension } = await import("../src/git-commit-linter.ts");
 
 // ---------------------------------------------------------------------------
 // Helper: build extension and extract handlers

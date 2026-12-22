@@ -103,7 +103,7 @@ function makeWorld(): World {
 let plugin: (pi: ExtensionAPI) => void;
 
 async function loadPlugin(): Promise<void> {
-	const module = await import("../src/index.ts");
+	const module = await import("../src/gpt6-context-warning.ts");
 	plugin = module.default;
 }
 

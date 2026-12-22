@@ -90,7 +90,7 @@ whole message is visible.
 Or symlink the extension directly into `~/.omp/agent/extensions/`:
 
 ```sh
-ln -s /path/to/plugins/context-injector/src/index.ts \
+ln -s /path/to/plugins/context-injector/src/context-injector.ts \
       ~/.omp/agent/extensions/context-injector.ts
 ```
 
@@ -106,7 +106,7 @@ src/
   types.ts    — InjectionEntry and ContextInjectorConfig interfaces
   config.ts   — YAML loading, validation, and user/project config merging
   inject.ts   — skill and file content builders, section renderer
-  index.ts    — extension factory (session_start / before_agent_start handlers)
+  context-injector.ts    — extension factory (session_start / before_agent_start handlers)
 test/
   config.test.ts  — loadConfig and loadMergedConfig
   inject.test.ts  — skillNameOf, buildFileContent, buildSection

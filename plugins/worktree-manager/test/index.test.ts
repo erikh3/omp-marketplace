@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 
-import worktreeManager from "../src/index.ts";
+import worktreeManager from "../src/worktree-manager.ts";
 
 import { IncidentStore } from "../src/incident-store.ts";
 import { GitBackend } from "../src/backends.ts";

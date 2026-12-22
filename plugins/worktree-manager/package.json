@@ -1,10 +1,10 @@
 {
   "name": "worktree-manager",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Creates and manages durable Git worktrees through an OMP tool with backend-owned placement.",
   "private": true,
   "omp": {
-    "extensions": ["./src/index.ts"]
+    "extensions": ["./src/worktree-manager.ts"]
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

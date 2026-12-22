@@ -54,8 +54,8 @@ const buildSection = mock((entry: InjectionEntry, logger: unknown) =>
 mock.module("../src/config.ts", () => ({ ...realConfig, loadMergedConfig }));
 mock.module("../src/inject.ts", () => ({ ...realInject, buildSection }));
 
-// Dynamic import after mock.module so index.ts binds to mocked deps
-const { default: contextInjector } = await import("../src/index.ts");
+// Dynamic import after mock.module so context-injector.ts binds to mocked deps
+const { default: contextInjector } = await import("../src/context-injector.ts");
 
 describe("contextInjector extension", () => {
 	let api: ReturnType<typeof makeApi>;
