@@ -21,10 +21,7 @@ interface StatusTheme {
   fg: (color: string, text: string) => string;
   bold: (text: string) => string;
   bg: (color: string, text: string) => string;
-  symbols: {
-    icon(name: string): string;
-    symbol(key: string): string;
-  };
+  symbol(key: string): string;
 }
 
 function visibleWidth(text: string): number {
@@ -34,12 +31,11 @@ function visibleWidth(text: string): number {
 /** Render the gate status card with border, customMessageBg fill, and one-space padding. */
 export function statusCardLines(enabled: boolean, persistGateState: boolean, theme: StatusTheme): string[] {
   const mode = persistGateState ? "persistent" : "session-only";
-  const shield = theme.symbols.icon("shield");
   const header = theme.fg(enabled ? "success" : "warning",
-    theme.bold(`${shield ? `${shield} ` : ""}GitHub gate ${enabled ? "ON" : "OFF"}`));
+    theme.bold(`GitHub gate ${enabled ? "ON" : "OFF"}`));
   const restricted = theme.fg(enabled ? "muted" : "success",
-    `${enabled ? (theme.symbols.symbol("status.disabled") || "✗") : (theme.symbols.symbol("status.success") || "✓")} ${enabled ? "Blocked" : "Allowed"}`);
-  const allowed = theme.fg("success", `${theme.symbols.symbol("status.success") || "✓"} Allowed`);
+    `${enabled ? (theme.symbol("status.disabled") || "✗") : (theme.symbol("status.success") || "✓")} ${enabled ? "Blocked" : "Allowed"}`);
+  const allowed = theme.fg("success", `${theme.symbol("status.success") || "✓"} Allowed`);
   const content = [
     `${header}  ${theme.fg("customMessageText", mode)}`,
     `${restricted}  ${theme.fg("customMessageText", "Reviews, human replies")}`,
@@ -297,11 +293,8 @@ export default async function commentGuard(
   pi.logger.info(`github-comment-guard: loaded, gate=${state.gateEnabled ? "on" : "off"}`);
 
   pi.registerMessageRenderer<{ gateEnabled: boolean }>("github-comment-gate-state", (message, _options, theme) => ({
-    render: () => {
-      const shield = theme.symbols.icon("shield");
-      return [theme.fg(message.details?.gateEnabled ? "success" : "warning",
-        `${shield ? `${shield} ` : ""}GitHub gate ${message.details?.gateEnabled ? "on" : "off"}.`)];
-    },
+    render: () => [theme.fg(message.details?.gateEnabled ? "success" : "warning",
+      `GitHub gate ${message.details?.gateEnabled ? "on" : "off"}.`)],
   }));
   pi.registerMessageRenderer<{ gateEnabled: boolean; persistGateState: boolean }>("github-comment-gate-status", (message, _options, theme) => ({
     render: () => statusCardLines(message.details?.gateEnabled ?? false, message.details?.persistGateState ?? false, theme as unknown as StatusTheme),
