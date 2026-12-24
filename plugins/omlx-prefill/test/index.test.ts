@@ -96,4 +96,31 @@ describe("omlx-prefill extension", () => {
 		expect(row).toContain("omlx prefill 34 tok in");
 		expect(row).toContain("30,624 cached");
 	});
+	test("polls /admin/api/activity and shows the server prefill percentage", async () => {
+		const originalFetch = globalThis.fetch;
+		globalThis.fetch = (async () => ({
+			ok: true,
+			status: 200,
+			json: async () => ({
+				active_models: {
+					models: [{
+						id: "Muse-Glimmer-1.5-30B-INT4-Q4_K",
+						prefilling: [{ request_id: "live", processed: 24576, total: 31200, speed: 524, eta: 13, elapsed: 12, detail: null }],
+					}],
+				},
+			}),
+		})) as unknown as typeof fetch;
+		try {
+			const { handlers, calls, ctx } = makeWorld({ id: "Muse-Glimmer-1.5-30B-INT4-Q4_K", provider: "omlx" });
+			await handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
+			const row = renderLastCall(calls)[0] ?? "";
+			expect(row).toContain("79%");
+			expect(row).toContain("24.6k / 31.2k tok");
+			expect(row).toContain("524 tok/s");
+			expect(row).toContain("13.0s left");
+			handlers.get("turn_end")?.({ turnIndex: 0, message: { role: "user", content: [] } }, ctx);
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+	});
 });

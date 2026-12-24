@@ -28,16 +28,6 @@ export function computePrefillRate(processed: number, ttftMs: number): number | 
 	return processed / (ttftMs / 1000);
 }
 
-/**
- * Estimated prompt-processing percentage from elapsed time and a learned rate.
- * OMP and the server emit no prefill progress events, so this is an estimate
- * against the estimated prompt size, capped at 99 until the first token lands.
- */
-export function estimatePercent(elapsedMs: number, predictedTps: number | undefined, totalTokens: number | undefined): number | undefined {
-	if (predictedTps === undefined || totalTokens === undefined || !Number.isFinite(elapsedMs) || elapsedMs < 0 || predictedTps <= 0 || totalTokens <= 0) return undefined;
-	return Math.min(99, Math.round((elapsedMs / 1000) * predictedTps / totalTokens * 100));
-}
-
 export function formatDuration(ms: number): string {
 	if (ms < 1000) return `${Math.round(ms)}ms`;
 	return `${(ms / 1000).toFixed(1)}s`;
@@ -45,6 +35,12 @@ export function formatDuration(ms: number): string {
 
 export function formatTokens(n: number): string {
 	return Math.round(n).toLocaleString("en-US");
+}
+
+export function formatShortTokens(n: number): string {
+	if (Math.abs(n) < 1000) return formatTokens(n);
+	const scaled = n / 1000;
+	return `${scaled.toFixed(1).replace(/\.0$/, "")}k`;
 }
 
 export function formatRate(tps: number): string {
@@ -56,18 +52,108 @@ export function formatBar(percent: number, width = 16): string {
 	return "█".repeat(filled) + "░".repeat(Math.max(0, width - filled));
 }
 
+/** One entry of `prefilling` from `GET /admin/api/activity` for a single model. */
+export interface PrefillSnapshot {
+	requestId: string;
+	processed: number;
+	total: number;
+	speed: number;
+	eta: number | undefined;
+	elapsedSeconds: number;
+	percent: number;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null;
+}
+
+function finiteNumber(value: unknown): number | undefined {
+	return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+/**
+ * Extract prefill progress for one model from an `/admin/api/activity` payload.
+ * The server reports progress in 2048-token chunks; the first poll for a
+ * request can be `processed: 0, total: 0`, which carries no percentage yet.
+ */
+export function parsePrefillSnapshots(payload: unknown, modelId: string): PrefillSnapshot[] {
+	if (!isRecord(payload) || !isRecord(payload.active_models)) return [];
+	const models = payload.active_models.models;
+	if (!Array.isArray(models)) return [];
+	for (const model of models) {
+		if (!isRecord(model) || model.id !== modelId || !Array.isArray(model.prefilling)) continue;
+		const snapshots: PrefillSnapshot[] = [];
+		for (const entry of model.prefilling) {
+			if (!isRecord(entry) || typeof entry.request_id !== "string" || entry.request_id.length === 0) continue;
+			const total = finiteNumber(entry.total);
+			const processedRaw = finiteNumber(entry.processed);
+			if (total === undefined || processedRaw === undefined || total <= 0 || processedRaw < 0) continue;
+			const processed = Math.min(processedRaw, total);
+			const etaRaw = finiteNumber(entry.eta);
+			snapshots.push({
+				requestId: entry.request_id,
+				processed,
+				total,
+				speed: Math.max(0, finiteNumber(entry.speed) ?? 0),
+				eta: etaRaw !== undefined && etaRaw >= 0 ? etaRaw : undefined,
+				elapsedSeconds: Math.max(0, finiteNumber(entry.elapsed) ?? 0),
+				percent: Math.min(100, Math.round((processed / total) * 100)),
+			});
+		}
+		return snapshots;
+	}
+	return [];
+}
+
+/**
+ * Pick this turn's prefill entry. Stick to a tracked request once seen.
+ * Before tracking, prefer the largest server-side elapsed time: the main
+ * turn starts before any subagent it spawns, so the earliest request wins.
+ */
+export function selectPrefillSnapshot(
+	entries: readonly PrefillSnapshot[],
+	trackedRequestId: string | undefined,
+): PrefillSnapshot | undefined {
+	if (trackedRequestId !== undefined) {
+		const tracked = entries.find((entry) => entry.requestId === trackedRequestId);
+		if (tracked !== undefined) return tracked;
+	}
+	return entries.reduce<PrefillSnapshot | undefined>(
+		(best, entry) => (best === undefined || entry.elapsedSeconds > best.elapsedSeconds ? entry : best),
+		undefined,
+	);
+}
+
+/** Strip a trailing `/v1` (the provider base URL) so the admin path can be appended. */
+export function normalizeOmlxBaseUrl(raw: string): string | undefined {
+	const trimmed = raw.trim();
+	if (trimmed.length === 0) return undefined;
+	try {
+		const url = new URL(trimmed);
+		if (url.protocol !== "http:" && url.protocol !== "https:") return undefined;
+		const path = url.pathname.replace(/\/+$/, "").replace(/\/v1$/, "");
+		return `${url.origin}${path}`;
+	} catch {
+		return undefined;
+	}
+}
+
 export interface LiveRowInput {
 	elapsedMs: number;
-	totalTokens: number | undefined;
-	percent: number | undefined;
+	snapshot: PrefillSnapshot | undefined;
 }
 
 export function formatLiveRow(input: LiveRowInput): string {
-	const base = `omlx prefill ${formatDuration(input.elapsedMs)}`;
-	if (input.percent === undefined) {
-		return input.totalTokens === undefined ? base : `${base} · ~${formatTokens(input.totalTokens)} tok`;
-	}
-	return `${base} · ${formatBar(input.percent)} ${input.percent}% est.`;
+	if (input.snapshot === undefined) return `omlx prefill ${formatDuration(input.elapsedMs)}`;
+	const snapshot = input.snapshot;
+	const parts = [
+		`omlx prefill ${formatBar(snapshot.percent)} ${snapshot.percent}%`,
+		`${formatShortTokens(snapshot.processed)} / ${formatShortTokens(snapshot.total)} tok`,
+		formatDuration(snapshot.elapsedSeconds * 1000),
+	];
+	if (snapshot.speed > 0) parts.push(formatRate(snapshot.speed));
+	if (snapshot.eta !== undefined && snapshot.eta > 0) parts.push(`${formatDuration(snapshot.eta * 1000)} left`);
+	return parts.join(" · ");
 }
 
 export interface DoneRowInput {
@@ -82,17 +168,4 @@ export function formatDoneRow(input: DoneRowInput): string {
 	const parts = input.rate === undefined ? [row] : [row, `· ${formatRate(input.rate)}`];
 	if (input.cacheRead > 0) parts.push(`· ${formatTokens(input.cacheRead)} cached`);
 	return parts.join(" ");
-}
-
-/** Last completed prefill rate per model key. One sample per turn, memory only. */
-export class RateLearner {
-	readonly #rates = new Map<string, number>();
-
-	get(key: string): number | undefined {
-		return this.#rates.get(key);
-	}
-
-	update(key: string, rate: number): void {
-		if (Number.isFinite(rate) && rate > 0) this.#rates.set(key, rate);
-	}
 }

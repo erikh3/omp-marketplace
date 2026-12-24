@@ -1,7 +1,7 @@
 {
 	"name": "omlx-prefill",
-	"version": "0.1.1",
-	"description": "Shows live prompt-processing elapsed time with an estimated percentage, then retrospective prefill tok/s, for omlx models.",
+	"version": "0.2.0",
+	"description": "Shows live prefill progress polled from the omlx activity API, then retrospective prefill tok/s, for omlx models.",
 	"private": true,
 	"omp": {
 		"extensions": [
@@ -12,6 +12,16 @@
 				"type": "boolean",
 				"default": true,
 				"description": "Show the omlx prefill progress row. Disabling clears the row."
+			},
+			"baseUrl": {
+				"type": "string",
+				"default": "http://127.0.0.1:8584",
+				"description": "oMLX server base URL. A trailing /v1 is stripped before calling /admin/api/activity."
+			},
+			"tokenFile": {
+				"type": "string",
+				"default": "~/.config/secret/olmx.token",
+				"description": "File containing the oMLX API key used to authorize /admin/api/activity."
 			}
 		}
 	},
