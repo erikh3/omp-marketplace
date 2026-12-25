@@ -10,7 +10,9 @@
 		"skipLibCheck": true,
 		"allowImportingTsExtensions": true,
 		"verbatimModuleSyntax": true,
-		"resolveJsonModule": true
+		"resolveJsonModule": true,
+		"jsx": "react-jsx",
+		"jsxImportSource": "@oh-my-pi/pi-tui"
 	},
 	"include": ["src", "test"]
 }

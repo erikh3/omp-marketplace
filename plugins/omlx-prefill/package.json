@@ -1,6 +1,6 @@
 {
 	"name": "omlx-prefill",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"description": "Shows live prefill progress polled from the omlx activity API, then retrospective prefill tok/s, for omlx models.",
 	"private": true,
 	"omp": {

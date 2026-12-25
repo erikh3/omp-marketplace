@@ -1,4 +1,5 @@
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
+import type { JSXNode } from "@oh-my-pi/pi-tui";
 import { getPluginSettings } from "@oh-my-pi/pi-coding-agent/extensibility/plugins";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -8,18 +9,17 @@ import manifest from "../package.json";
 
 import {
 	computePrefillRate,
-	formatDoneRow,
-	formatDuration,
-	formatLiveRow,
 	isOmlxModel,
 	normalizeOmlxBaseUrl,
 	parsePrefillSnapshots,
 	processedTokens,
 	selectPrefillSnapshot,
+	type DoneRowInput,
 	type ModelIdentity,
 	type PrefillSnapshot,
 	type UsageBuckets,
 } from "./core.ts";
+import { decodingRow, doneRow, liveRow } from "./widget.tsx";
 
 const WIDGET_KEY = "omlx-prefill";
 const TICK_MS = 200;
@@ -87,11 +87,6 @@ export default function omlxPrefill(pi: ExtensionAPI): void {
 		if (eligible(ctx)) ctx.ui.setWidget(WIDGET_KEY, undefined);
 	}
 
-	function show(ctx: ExtensionContext, line: string): void {
-		lastCtx = ctx;
-		ctx.ui.setWidget(WIDGET_KEY, () => ({ render: (_width: number) => [line] }), { placement: "belowEditor" });
-	}
-
 	function stopTimer(): void {
 		if (timer !== undefined) {
 			clearInterval(timer);
@@ -99,10 +94,16 @@ export default function omlxPrefill(pi: ExtensionAPI): void {
 		}
 	}
 
+	function show(ctx: ExtensionContext, build: (columns: () => number) => JSXNode): void {
+		lastCtx = ctx;
+		ctx.ui.setWidget(WIDGET_KEY, (ui) => build(() => ui.size().columns), { placement: "belowEditor" });
+	}
+
 	function refreshLive(ctx: ExtensionContext): void {
 		if (turn === undefined || turn.phase !== "prefill") return;
 		lastCtx = ctx;
-		show(ctx, formatLiveRow({ elapsedMs: Date.now() - turn.startMs, snapshot: turn.snapshot }));
+		const current = turn;
+		show(ctx, (columns) => liveRow(current.snapshot, Date.now() - current.startMs, columns));
 	}
 
 	async function pollActivity(ctx: ExtensionContext): Promise<void> {
@@ -189,10 +190,11 @@ export default function omlxPrefill(pi: ExtensionAPI): void {
 
 	pi.on("message_update", (_event, ctx) => {
 		if (turn === undefined || turn.phase !== "prefill" || !eligible(ctx)) return;
+		const ttftMs = Date.now() - turn.startMs;
 		turn.firstTokenMs = Date.now();
 		turn.phase = "decode";
 		stopTimer();
-		show(ctx, `omlx first token ${formatDuration(turn.firstTokenMs - turn.startMs)} · decoding…`);
+		show(ctx, () => decodingRow(ttftMs));
 	});
 
 	pi.on("turn_end", (event, ctx) => {
@@ -208,6 +210,7 @@ export default function omlxPrefill(pi: ExtensionAPI): void {
 		const ttftMs = doneTurn.firstTokenMs - doneTurn.startMs;
 		const processed = processedTokens(usage);
 		const rate = computePrefillRate(processed, ttftMs);
-		show(ctx, formatDoneRow({ ttftMs, processed, rate, cacheRead: usage.cacheRead }));
+		const input: DoneRowInput = { ttftMs, processed, rate, cacheRead: usage.cacheRead };
+		show(ctx, () => doneRow(input));
 	});
 }

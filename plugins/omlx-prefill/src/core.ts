@@ -47,10 +47,6 @@ export function formatRate(tps: number): string {
 	return `${formatTokens(Math.round(tps))} tok/s`;
 }
 
-export function formatBar(percent: number, width = 16): string {
-	const filled = Math.round(Math.max(0, Math.min(100, percent)) / 100 * width);
-	return "█".repeat(filled) + "░".repeat(Math.max(0, width - filled));
-}
 
 /** One entry of `prefilling` from `GET /admin/api/activity` for a single model. */
 export interface PrefillSnapshot {
@@ -138,22 +134,39 @@ export function normalizeOmlxBaseUrl(raw: string): string | undefined {
 	}
 }
 
-export interface LiveRowInput {
-	elapsedMs: number;
-	snapshot: PrefillSnapshot | undefined;
+/** Row layout for the decoding and done rows: styled segments the widget turns into text spans. */
+export type SegmentTone = "accent" | "muted" | "dim" | "success" | "warning" | "text";
+
+export interface RowSegment {
+	text: string;
+	tone: SegmentTone;
 }
 
-export function formatLiveRow(input: LiveRowInput): string {
-	if (input.snapshot === undefined) return `omlx prefill ${formatDuration(input.elapsedMs)}`;
-	const snapshot = input.snapshot;
+export function segmentsToText(segments: readonly RowSegment[]): string {
+	return segments.map((segment) => segment.text).join("");
+}
+
+/**
+ * Stats beside the meter, which already shows the percent as its label.
+ * Drop the least important parts first so the row clears the host chrome at the right edge.
+ */
+export function liveStatsText(snapshot: PrefillSnapshot, columns: number): string {
 	const parts = [
-		`omlx prefill ${formatBar(snapshot.percent)} ${snapshot.percent}%`,
 		`${formatShortTokens(snapshot.processed)} / ${formatShortTokens(snapshot.total)} tok`,
 		formatDuration(snapshot.elapsedSeconds * 1000),
 	];
-	if (snapshot.speed > 0) parts.push(formatRate(snapshot.speed));
-	if (snapshot.eta !== undefined && snapshot.eta > 0) parts.push(`${formatDuration(snapshot.eta * 1000)} left`);
+	if (snapshot.speed > 0 && columns >= 60) parts.push(formatRate(snapshot.speed));
+	if (snapshot.eta !== undefined && snapshot.eta > 0 && columns >= 90) parts.push(`${formatDuration(snapshot.eta * 1000)} left`);
 	return parts.join(" · ");
+}
+
+export function layoutDecodingRow(ttftMs: number): RowSegment[] {
+	return [
+		{ text: "● ", tone: "accent" },
+		{ text: "first token ", tone: "muted" },
+		{ text: formatDuration(ttftMs), tone: "text" },
+		{ text: " · decoding…", tone: "muted" },
+	];
 }
 
 export interface DoneRowInput {
@@ -163,9 +176,14 @@ export interface DoneRowInput {
 	cacheRead: number;
 }
 
-export function formatDoneRow(input: DoneRowInput): string {
-	const row = `omlx prefill ${formatTokens(input.processed)} tok in ${formatDuration(input.ttftMs)}`;
-	const parts = input.rate === undefined ? [row] : [row, `· ${formatRate(input.rate)}`];
-	if (input.cacheRead > 0) parts.push(`· ${formatTokens(input.cacheRead)} cached`);
-	return parts.join(" ");
+export function layoutDoneRow(input: DoneRowInput): RowSegment[] {
+	const segments: RowSegment[] = [
+		{ text: "✓ ", tone: "success" },
+		{ text: "prefill ", tone: "muted" },
+		{ text: `${formatTokens(input.processed)} tok`, tone: "text" },
+		{ text: ` in ${formatDuration(input.ttftMs)}`, tone: "muted" },
+	];
+	if (input.rate !== undefined) segments.push({ text: " · ", tone: "dim" }, { text: formatRate(input.rate), tone: "text" });
+	if (input.cacheRead > 0) segments.push({ text: " · ", tone: "dim" }, { text: `${formatTokens(input.cacheRead)} cached`, tone: "muted" });
+	return segments;
 }
