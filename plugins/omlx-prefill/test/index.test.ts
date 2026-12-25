@@ -1,5 +1,6 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
+import type { UiNode } from "@oh-my-pi/pi-tui";
 
 const getPluginSettings = mock(async (_name: string, _cwd: string): Promise<Record<string, unknown>> => ({}));
 
@@ -54,10 +55,25 @@ function makeWorld(model: ModelStub | undefined): { handlers: Map<string, (event
 	return { handlers, calls, ctx };
 }
 
-function renderLastCall(calls: WidgetCall[]): string[] {
+function renderLastCall(calls: WidgetCall[], width = 80): unknown {
 	const last = calls.at(-1);
 	if (last === undefined || typeof last.content !== "function") throw new Error("expected a widget factory");
-	return (last.content as () => { render(width: number): readonly string[] })().render(80) as string[];
+	const factory = last.content as unknown as (ui: { size(): { columns: number; rows: number } }) => unknown;
+	return factory({ size: () => ({ columns: width, rows: 43 }) });
+}
+
+function childTextOf(node: UiNode): string {
+	const text = node.children().find((child) => child.kind === "text");
+	if (text === undefined) throw new Error("expected a text child");
+	const props = text.props() as { text?: string; spans?: readonly { t: string }[] };
+	return props.spans?.map((span) => span.t).join("") ?? props.text ?? "";
+}
+
+function allTextOf(node: UiNode): string {
+	return node.children().filter((child) => child.kind === "text").map((child) => {
+		const props = child.props() as { text?: string; spans?: readonly { t: string }[] };
+		return props.spans?.map((span) => span.t).join("") ?? props.text ?? "";
+	}).join(" ");
 }
 
 describe("omlx-prefill extension", () => {
@@ -73,7 +89,7 @@ describe("omlx-prefill extension", () => {
 		handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
 		expect(calls.at(-1)?.key).toBe("omlx-prefill");
 		expect(calls.at(-1)?.options).toEqual({ placement: "belowEditor" });
-		expect(renderLastCall(calls)[0]).toContain("omlx prefill");
+		expect(childTextOf(renderLastCall(calls) as UiNode)).toContain("● prefill");
 		handlers.get("turn_end")?.({ turnIndex: 0, message: { role: "user", content: [] } }, ctx);
 	});
 
@@ -87,13 +103,13 @@ describe("omlx-prefill extension", () => {
 		const { handlers, calls, ctx } = makeWorld({ id: "Muse-Glimmer-1.5-30B-INT4-Q4_K", provider: "omlx" });
 		handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
 		handlers.get("message_update")?.({ assistantMessageEvent: { type: "thinking_start" } }, ctx);
-		expect(renderLastCall(calls)[0]).toContain("first token");
+		expect(childTextOf(renderLastCall(calls) as UiNode)).toContain("first token");
 		handlers.get("turn_end")?.(
 			{ turnIndex: 0, message: { role: "assistant", usage: { input: 34, output: 3, cacheRead: 30624, cacheWrite: 0 } } },
 			ctx,
 		);
-		const row = renderLastCall(calls)[0] ?? "";
-		expect(row).toContain("omlx prefill 34 tok in");
+		const row = childTextOf(renderLastCall(calls) as UiNode);
+		expect(row).toContain("✓ prefill 34 tok in");
 		expect(row).toContain("30,624 cached");
 	});
 	test("polls /admin/api/activity and shows the server prefill percentage", async () => {
@@ -113,11 +129,13 @@ describe("omlx-prefill extension", () => {
 		try {
 			const { handlers, calls, ctx } = makeWorld({ id: "Muse-Glimmer-1.5-30B-INT4-Q4_K", provider: "omlx" });
 			await handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
-			const row = renderLastCall(calls)[0] ?? "";
-			expect(row).toContain("79%");
-			expect(row).toContain("24.6k / 31.2k tok");
-			expect(row).toContain("524 tok/s");
-			expect(row).toContain("13.0s left");
+			const row = renderLastCall(calls, 120) as UiNode;
+			const meter = row.children().find((child) => child.kind === "meter");
+			expect((meter?.props() as { value?: number }).value).toBeCloseTo(0.79, 5);
+			expect((meter?.props() as { label?: string }).label).toBe("79%");
+			expect(allTextOf(row)).toContain("24.6k / 31.2k tok");
+			expect(allTextOf(row)).toContain("524 tok/s");
+			expect(allTextOf(row)).toContain("13.0s left");
 			handlers.get("turn_end")?.({ turnIndex: 0, message: { role: "user", content: [] } }, ctx);
 		} finally {
 			globalThis.fetch = originalFetch;

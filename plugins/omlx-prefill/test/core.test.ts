@@ -2,17 +2,18 @@ import { describe, expect, test } from "bun:test";
 
 import {
 	computePrefillRate,
-	formatBar,
-	formatDoneRow,
-	formatLiveRow,
 	formatRate,
 	formatShortTokens,
 	formatTokens,
 	isOmlxModel,
+	layoutDecodingRow,
+	layoutDoneRow,
+	liveStatsText,
 	normalizeOmlxBaseUrl,
 	parsePrefillSnapshots,
 	processedTokens,
 	selectPrefillSnapshot,
+	segmentsToText,
 	type PrefillSnapshot,
 } from "../src/core.ts";
 
@@ -90,6 +91,7 @@ describe("selectPrefillSnapshot", () => {
 		expect(selectPrefillSnapshot([older], "gone")).toBe(older);
 	});
 
+
 	test("before tracking, prefers the earliest started request", () => {
 		expect(selectPrefillSnapshot([newer, older], undefined)).toBe(older);
 		expect(selectPrefillSnapshot([], undefined)).toBeUndefined();
@@ -111,34 +113,22 @@ describe("normalizeOmlxBaseUrl", () => {
 });
 
 describe("formatting", () => {
-	test("formatBar fills proportionally", () => {
-		expect(formatBar(0, 8)).toBe("░░░░░░░░");
-		expect(formatBar(50, 8)).toBe("████░░░░");
-		expect(formatBar(100, 8)).toBe("████████");
-		expect(formatBar(200, 8)).toBe("████████");
-	});
-
-	test("formatShortTokens compacts thousands", () => {
-		expect(formatShortTokens(233)).toBe("233");
-		expect(formatShortTokens(24576)).toBe("24.6k");
-		expect(formatShortTokens(31200)).toBe("31.2k");
-		expect(formatShortTokens(96096)).toBe("96.1k");
-	});
-
-	test("formatLiveRow uses the server snapshot when present", () => {
+	test("liveStatsText includes rate and ETA only when the terminal is wide enough", () => {
 		const snapshot: PrefillSnapshot = { requestId: "live", processed: 24576, total: 31200, speed: 524, eta: 13, elapsedSeconds: 12, percent: 79 };
-		expect(formatLiveRow({ elapsedMs: 12000, snapshot })).toBe("omlx prefill █████████████░░░ 79% · 24.6k / 31.2k tok · 12.0s · 524 tok/s · 13.0s left");
+		expect(liveStatsText(snapshot, 120)).toBe("24.6k / 31.2k tok · 12.0s · 524 tok/s · 13.0s left");
+		expect(liveStatsText(snapshot, 71)).toBe("24.6k / 31.2k tok · 12.0s · 524 tok/s");
+		expect(liveStatsText(snapshot, 40)).toBe("24.6k / 31.2k tok · 12.0s");
 	});
 
-	test("formatLiveRow omits rate and ETA for cached jumps, falls back to elapsed only without a snapshot", () => {
+	test("liveStatsText omits rate and ETA for cached jumps", () => {
 		const snapshot: PrefillSnapshot = { requestId: "jump", processed: 62752, total: 64690, speed: 0, eta: undefined, elapsedSeconds: 18.3, percent: 97 };
-		expect(formatLiveRow({ elapsedMs: 18300, snapshot })).toBe("omlx prefill ████████████████ 97% · 62.8k / 64.7k tok · 18.3s");
-		expect(formatLiveRow({ elapsedMs: 850, snapshot: undefined })).toBe("omlx prefill 850ms");
+		expect(liveStatsText(snapshot, 120)).toBe("62.8k / 64.7k tok · 18.3s");
 	});
 
-	test("formatDoneRow reports rate and cache reads", () => {
-		expect(formatDoneRow({ ttftMs: 10330, processed: 34, rate: 3.29, cacheRead: 30624 })).toBe("omlx prefill 34 tok in 10.3s · 3 tok/s · 30,624 cached");
-		expect(formatDoneRow({ ttftMs: 68000, processed: 30658, rate: 450.85, cacheRead: 0 })).toBe("omlx prefill 30,658 tok in 68.0s · 451 tok/s");
+	test("layoutDecodingRow and layoutDoneRow", () => {
+		expect(segmentsToText(layoutDecodingRow(426))).toBe("● first token 426ms · decoding…");
+		expect(segmentsToText(layoutDoneRow({ ttftMs: 10330, processed: 34, rate: 3.29, cacheRead: 30624 }))).toBe("✓ prefill 34 tok in 10.3s · 3 tok/s · 30,624 cached");
+		expect(segmentsToText(layoutDoneRow({ ttftMs: 68000, processed: 30658, rate: 450.85, cacheRead: 0 }))).toBe("✓ prefill 30,658 tok in 68.0s · 451 tok/s");
 		expect(formatRate(2967.2)).toBe("2,967 tok/s");
 		expect(formatTokens(30658)).toBe("30,658");
 	});
