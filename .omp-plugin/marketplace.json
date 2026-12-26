@@ -142,7 +142,7 @@
     ,
     {
       "name": "omlx-prefill",
-      "description": "Shows live prompt-processing elapsed time with an estimated percentage, then retrospective prefill tok/s, for omlx models.",
+      "description": "Shows estimated model-loading progress when oMLX reports a load-time estimate, plus live prompt-processing progress.",
       "source": "./omlx-prefill",
       "category": "productivity",
       "homepage": "https://github.com/erikh3/omp-marketplace/tree/main/plugins/omlx-prefill"

@@ -35,6 +35,18 @@ describe("liveRow", () => {
 		const stats = row.children().find((child) => child.kind === "text" && childText(child).includes("/ 31.2k tok"));
 		expect(childText(stats!)).toBe("24.6k / 31.2k tok · 12.0s · 524 tok/s · 13.0s left");
 	});
+	test("shows estimated loading progress with elapsed time", () => {
+		const row = asNode(liveRow(undefined, 12500, () => 120, true, 41));
+		const meter = row.children().find((child) => child.kind === "meter");
+		expect((meter?.props() as TspMeterProps).value).toBeCloseTo(0.41);
+		expect((meter?.props() as TspMeterProps).label).toBe("~41%");
+		expect(childText(row.children().find((child) => child.kind === "text" && childText(child) === "12.5s")!)).toBe("12.5s");
+	});
+	test("shows loading elapsed time without an estimate", () => {
+		const row = asNode(liveRow(undefined, 12500, () => 120, true));
+		expect(row.children().some((child) => child.kind === "meter")).toBe(false);
+		expect(childText(row.children()[0]!)).toBe("● loading 12.5s");
+	});
 
 	test("falls back to an elapsed-only text row without a snapshot", () => {
 		const row = asNode(liveRow(undefined, 850, () => 80));

@@ -9,9 +9,11 @@ import manifest from "../package.json";
 
 import {
 	computePrefillRate,
-	isOmlxModel,
-	normalizeOmlxBaseUrl,
+	isTrackedModel,
+	normalizeServerBaseUrl,
+	parseLoadingSnapshot,
 	parsePrefillSnapshots,
+	parseSplashLoading,
 	processedTokens,
 	selectPrefillSnapshot,
 	type DoneRowInput,
@@ -32,11 +34,17 @@ interface TurnState {
 	firstTokenMs: number | undefined;
 	phase: Phase;
 	model: ModelIdentity;
+	apiBaseUrl: string;
 	trackedRequestId: string | undefined;
 	snapshot: PrefillSnapshot | undefined;
+	loading: boolean;
+	loadingPercent: number | undefined;
+	loadingStartedMs: number | undefined;
 	lastFetchMs: number;
 	fetchInFlight: boolean;
 	serverUnavailable: boolean;
+	authResolved: boolean;
+	authHeaders: Record<string, string> | undefined;
 }
 
 function usageOf(message: unknown): UsageBuckets | undefined {
@@ -57,7 +65,7 @@ function expandHome(path: string): string {
 
 export default function omlxPrefill(pi: ExtensionAPI): void {
 	let enabled = manifest.omp.settings.enabled.default;
-	let baseUrl = normalizeOmlxBaseUrl(manifest.omp.settings.baseUrl.default);
+	let baseUrl = normalizeServerBaseUrl(manifest.omp.settings.baseUrl.default);
 	let tokenFile = manifest.omp.settings.tokenFile.default;
 	let token: string | undefined;
 	let tokenLoaded = false;
@@ -103,32 +111,64 @@ export default function omlxPrefill(pi: ExtensionAPI): void {
 		if (turn === undefined || turn.phase !== "prefill") return;
 		lastCtx = ctx;
 		const current = turn;
-		show(ctx, (columns) => liveRow(current.snapshot, Date.now() - current.startMs, columns));
+		const elapsedMs = Date.now() - (current.loading ? current.loadingStartedMs ?? current.startMs : current.startMs);
+		show(ctx, (columns) => liveRow(current.snapshot, elapsedMs, columns, current.loading, current.loadingPercent));
 	}
 
 	async function pollActivity(ctx: ExtensionContext): Promise<void> {
-		if (turn === undefined || turn.phase !== "prefill" || turn.fetchInFlight || turn.serverUnavailable || baseUrl === undefined) return;
-		if (Date.now() - turn.lastFetchMs < POLL_MS) return;
+		if (turn === undefined || turn.phase !== "prefill" || turn.fetchInFlight || turn.serverUnavailable) return;
 		const current = turn;
+		if (Date.now() - current.lastFetchMs < POLL_MS) return;
 		current.fetchInFlight = true;
 		current.lastFetchMs = Date.now();
 		try {
 			const headers: Record<string, string> = {};
-			const authToken = ensureToken();
-			if (authToken !== undefined) headers.Authorization = `Bearer ${authToken}`;
-			const response = await fetch(`${baseUrl}/admin/api/activity`, { headers, signal: AbortSignal.timeout(2000) });
+			if (current.model.provider === "omlx") {
+				const authToken = ensureToken();
+				if (authToken !== undefined) headers.Authorization = `Bearer ${authToken}`;
+			} else {
+				if (!current.authResolved) {
+					current.authResolved = true;
+					const model = ctx.models.current();
+					if (model !== undefined) {
+						const auth = await ctx.modelRegistry.getApiKeyAndHeaders(model);
+						if (auth.ok) {
+							current.authHeaders = auth.headers === undefined ? {} : { ...auth.headers };
+							if (auth.apiKey !== undefined && auth.apiKey !== "N/A" && current.authHeaders.Authorization === undefined) current.authHeaders.Authorization = `Bearer ${auth.apiKey}`;
+						}
+					}
+				}
+				if (current.authHeaders !== undefined) Object.assign(headers, current.authHeaders);
+			}
+			const path = current.model.provider === "omlx" ? "/admin/api/activity" : "/status";
+			const response = await fetch(`${current.apiBaseUrl}${path}`, { headers, signal: AbortSignal.timeout(2000) });
 			if (!response.ok) {
 				if (response.status === 401 || response.status === 403) current.serverUnavailable = true;
 				return;
 			}
+			const payload: unknown = await response.json();
 			if (turn !== current || current.phase !== "prefill") return;
-			const snapshots = parsePrefillSnapshots(await response.json(), current.model.id);
-			const selected = selectPrefillSnapshot(snapshots, current.trackedRequestId);
-			if (selected !== undefined) {
-				current.trackedRequestId = selected.requestId;
-				current.snapshot = selected;
-				refreshLive(ctx);
+			if (current.model.provider === "omlx") {
+				const loading = parseLoadingSnapshot(payload, current.model.id);
+				current.loading = loading !== undefined;
+				current.loadingStartedMs = loading === undefined ? undefined : Date.now() - loading.elapsedSeconds * 1000;
+				current.loadingPercent = loading?.percent;
+				if (loading !== undefined) current.snapshot = undefined;
+				else {
+					const snapshots = parsePrefillSnapshots(payload, current.model.id);
+					const selected = selectPrefillSnapshot(snapshots, current.trackedRequestId);
+					if (selected !== undefined) {
+						current.trackedRequestId = selected.requestId;
+						current.snapshot = selected;
+					}
+				}
+			} else {
+				current.loading = parseSplashLoading(payload);
+				current.loadingPercent = undefined;
+				if (current.loading && current.loadingStartedMs === undefined) current.loadingStartedMs = Date.now();
+				if (!current.loading) current.loadingStartedMs = undefined;
 			}
+			refreshLive(ctx);
 		} catch {
 			// Transient fetch or parse failure: keep the last server snapshot, or elapsed-only.
 		} finally {
@@ -147,14 +187,14 @@ export default function omlxPrefill(pi: ExtensionAPI): void {
 
 	pi.on("session_start", async (_event, ctx) => {
 		enabled = manifest.omp.settings.enabled.default;
-		baseUrl = normalizeOmlxBaseUrl(manifest.omp.settings.baseUrl.default);
+		baseUrl = normalizeServerBaseUrl(manifest.omp.settings.baseUrl.default);
 		tokenFile = manifest.omp.settings.tokenFile.default;
 		token = undefined;
 		tokenLoaded = false;
 		clear(ctx);
 		const stored = await getPluginSettings("omlx-prefill", ctx.cwd);
 		if (typeof stored["enabled"] === "boolean") enabled = stored["enabled"];
-		if (typeof stored["baseUrl"] === "string") baseUrl = normalizeOmlxBaseUrl(stored["baseUrl"]);
+		if (typeof stored["baseUrl"] === "string") baseUrl = normalizeServerBaseUrl(stored["baseUrl"]);
 		if (typeof stored["tokenFile"] === "string" && stored["tokenFile"].trim().length > 0) tokenFile = stored["tokenFile"];
 		if (!enabled) clear(ctx);
 	});
@@ -167,21 +207,33 @@ export default function omlxPrefill(pi: ExtensionAPI): void {
 
 	pi.on("turn_start", async (_event, ctx) => {
 		const model = ctx.models.current();
-		if (!enabled || !eligible(ctx) || !isOmlxModel(model)) {
+		if (!enabled || !eligible(ctx) || !isTrackedModel(model)) {
 			clear(ctx);
 			return;
 		}
 		tokenLoaded = false;
+		const apiBaseUrl = model.provider === "omlx" ? baseUrl : normalizeServerBaseUrl(model.baseUrl);
+		if (apiBaseUrl === undefined) {
+			clear(ctx);
+			return;
+		}
+		const modelIdentity: ModelIdentity = { id: model.id, provider: model.provider };
 		turn = {
 			startMs: Date.now(),
 			firstTokenMs: undefined,
 			phase: "prefill",
-			model,
+			model: modelIdentity,
+			apiBaseUrl,
 			trackedRequestId: undefined,
 			snapshot: undefined,
+			loading: false,
+			loadingPercent: undefined,
+			loadingStartedMs: undefined,
 			lastFetchMs: 0,
 			fetchInFlight: false,
 			serverUnavailable: false,
+			authResolved: model.provider === "omlx",
+			authHeaders: undefined,
 		};
 		refreshLive(ctx);
 		startTimer();

@@ -1,16 +1,23 @@
 # omlx-prefill
 
-Shows prompt processing progress for `omlx/*` models in a row below the editor, next to the built-in status line. It is visible in Tern as well as in a plain terminal, because Tern only hosts the same OMP TUI.
+Shows prompt processing progress for `omlx/*` and direct `splash/*` models in a row below the editor, next to the built-in status line. It is visible in Tern as well as in a plain terminal, because Tern only hosts the same OMP TUI.
 
 ## What it shows
 
-While a turn waits for its first streamed token, the row polls `GET /admin/api/activity` on the oMLX server (every 500 ms) and shows the server's own prefill progress for the current model:
+Before the first streamed token, the row polls the model server every 500 ms. While oMLX reports `is_loading`, it shows loading elapsed time and, when the server has enough prior load measurements, an approximate progress meter:
+
+```text
+● loading ▰▰▰▰▰░░░░░░░░░░░░ ~41% · 12.4s
+```
+
+The estimate divides elapsed loading time by the server's estimated total. oMLX omits its total estimate until at least two models have loaded successfully on that server. The meter caps at 99% while loading. It does not measure bytes loaded. Direct Splash `/status` only reports whether weights are restoring, so Splash shows elapsed time without a percentage.
+When the model is not loading, oMLX prefill activity appears with its server-reported progress:
 
 ```text
 ● prefill ███████████████▊░░░░ 79% · 24.6k / 31.2k tok · 12.0s · 524 tok/s · 13.0s left
 ```
 
-The percentage, processed and total tokens, rate, and ETA come from the server's `prefilling` entries, which advance in 2048-token chunks. If the server is unreachable, returns 401 or 403, or has no prefill entry for the model yet, the row falls back to elapsed time only. It never estimates a percentage.
+The percentage, processed and total tokens, rate, and ETA come from oMLX `prefilling` entries, which advance in 2048-token chunks. If no loading or prefill activity appears, the row falls back to elapsed prefill time only.
 
 After the first token arrives, the row switches to a decoding notice. At turn end it stays as a retrospective summary for the last turn:
 
@@ -26,15 +33,13 @@ The retrospective rate counts `usage.input + usage.cacheWrite`, because cached p
 - The live row uses the server's `prefilling` progress. The server reports `total` as the full prompt, including cached prefix tokens, so a mostly cached prompt can jump to near 100% with a reported speed of 0. The retrospective row uses OMP's usage buckets instead, which separate uncached input from cache reads.
 - With several requests prefilling on the same model, the row sticks to the first request seen for the turn, preferring the largest server-side elapsed time before tracking.
 - The first streamed token may be hidden reasoning, so the retrospective interval is time to first token, not pure prefill time. It also includes queueing and model load on a cold start.
-- Only `omlx` provider models are shown. Other providers, subagents, and non-TUI modes get no row.
+- Other providers, subagents, and non-TUI modes get no row. Direct Splash providers report prompt phases but not token prefill progress through the status fields this extension reads.
 - The row does not persist anything.
 - The live bar is a native `meter` node. Tern draws it as a bar; plain terminals paint the same node as 16 whole-cell blocks, so progress steps in whole cells there. Text beside the bar is styled with the live theme.
 
 ## Configuration
 
-Set `enabled` to `false` in the plugin settings to hide the row. Default is `true`.
-
-Set `baseUrl` to the oMLX server base URL. Default is `http://127.0.0.1:8584`; a trailing `/v1` is stripped. Set `tokenFile` to the file containing the oMLX API key used to authorize `/admin/api/activity`. Default is `~/.config/secret/olmx.token`, the same file the `omlx` provider reads.
+Set `enabled` to `false` in the plugin settings to hide the row. Default is `true`. oMLX turns use the configured `baseUrl` and `tokenFile`. Direct Splash turns use the selected model's configured `baseUrl` and API credentials.
 
 ## Development
 
@@ -52,4 +57,4 @@ omp plugin link ./plugins/omlx-prefill
 
 ## Verification
 
-Unit tests cover activity parsing, request selection, and rendering, including a stubbed `/admin/api/activity` poll through the extension handlers. A live capture against oMLX 0.8.9 confirmed the `prefilling` shape: `processed` advances in 2048-token steps, `speed` is processed over elapsed, and `eta` is the remaining time at that speed.
+Unit tests cover provider selection, oMLX loading and prefill parsing, Splash restoration status, and row rendering, including stubbed API polls through the extension handlers. A live capture against oMLX 0.8.9 confirmed the `prefilling` shape: `processed` advances in 2048-token steps, `speed` is processed over elapsed, and `eta` is the remaining time at that speed. A live unload and reload probe confirmed `is_loading` and `loading_elapsed_seconds` for an oMLX model served by its Splash engine.

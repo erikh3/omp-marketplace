@@ -5,25 +5,26 @@ import {
 	formatRate,
 	formatShortTokens,
 	formatTokens,
-	isOmlxModel,
+	isTrackedModel,
 	layoutDecodingRow,
 	layoutDoneRow,
 	liveStatsText,
-	normalizeOmlxBaseUrl,
+	normalizeServerBaseUrl,
+	parseLoadingSnapshot,
 	parsePrefillSnapshots,
+	parseSplashLoading,
 	processedTokens,
 	selectPrefillSnapshot,
 	segmentsToText,
 	type PrefillSnapshot,
 } from "../src/core.ts";
 
-describe("isOmlxModel", () => {
-	test("accepts omlx only", () => {
-		expect(isOmlxModel({ id: "Qwen4-35B-A3B-UD-Q4_K_M", provider: "omlx" })).toBe(true);
-		expect(isOmlxModel({ id: "mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit", provider: "omlx" })).toBe(true);
-		expect(isOmlxModel({ id: "gpt-6.1-terra", provider: "hai-openai" })).toBe(false);
-		expect(isOmlxModel({ id: "mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit", provider: "splash" })).toBe(false);
-		expect(isOmlxModel(undefined)).toBe(false);
+describe("isTrackedModel", () => {
+	test("accepts omlx and splash providers only", () => {
+		expect(isTrackedModel({ id: "Qwen4-35B-A3B-UD-Q4_K_M", provider: "omlx" })).toBe(true);
+		expect(isTrackedModel({ id: "Muse-Glimmer-1.5-30B-INT4-Q4_K", provider: "splash" })).toBe(true);
+		expect(isTrackedModel({ id: "gpt-6.1-terra", provider: "hai-openai" })).toBe(false);
+		expect(isTrackedModel(undefined)).toBe(false);
 	});
 });
 
@@ -82,6 +83,40 @@ describe("parsePrefillSnapshots", () => {
 	});
 });
 
+describe("parseLoadingSnapshot", () => {
+	test("returns elapsed time for the requested model while it loads", () => {
+		const payload = { active_models: { models: [
+			{ id: "other", is_loading: true, loading_elapsed_seconds: 8 },
+			{ id: "glimmer", is_loading: true, loading_elapsed_seconds: 12.4 },
+		] } };
+		expect(parseLoadingSnapshot(payload, "glimmer")).toEqual({ elapsedSeconds: 12.4 });
+		expect(parseLoadingSnapshot(payload, "missing")).toBeUndefined();
+	});
+
+	test("uses a valid server total to calculate a capped estimate", () => {
+		const payload = { active_models: { models: [{ id: "glimmer", is_loading: true, loading_elapsed_seconds: 12.4, loading_estimated_seconds: 30 }] } };
+		expect(parseLoadingSnapshot(payload, "glimmer")).toEqual({ elapsedSeconds: 12.4, percent: 41 });
+		expect(parseLoadingSnapshot({ active_models: { models: [{ id: "glimmer", is_loading: true, loading_elapsed_seconds: 80, loading_estimated_seconds: 30 }] } }, "glimmer")?.percent).toBe(99);
+	});
+
+	test("omits estimates when totals or elapsed measurements are invalid", () => {
+		for (const loading_estimated_seconds of [undefined, 0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+			const loading = parseLoadingSnapshot({ active_models: { models: [{ id: "glimmer", is_loading: true, loading_elapsed_seconds: 2, loading_estimated_seconds }] } }, "glimmer");
+			expect(loading).toEqual({ elapsedSeconds: 2 });
+		}
+		expect(parseLoadingSnapshot({ active_models: { models: [{ id: "glimmer", is_loading: true, loading_elapsed_seconds: -1, loading_estimated_seconds: 30 }] } }, "glimmer")).toEqual({ elapsedSeconds: 0 });
+		expect(parseLoadingSnapshot({ active_models: { models: [{ id: "glimmer", is_loading: true, loading_estimated_seconds: 30 }] } }, "glimmer")).toEqual({ elapsedSeconds: 0 });
+	});
+});
+
+describe("parseSplashLoading", () => {
+	test("detects model-weight restoration without estimating its percentage", () => {
+		expect(parseSplashLoading({ weights: { restoring: true } })).toBe(true);
+		expect(parseSplashLoading({ weights: { restoring: false } })).toBe(false);
+		expect(parseSplashLoading({})).toBe(false);
+	});
+});
+
 describe("selectPrefillSnapshot", () => {
 	const older: PrefillSnapshot = { requestId: "main", processed: 100, total: 1000, speed: 100, eta: 9, elapsedSeconds: 12, percent: 10 };
 	const newer: PrefillSnapshot = { requestId: "subagent", processed: 100, total: 1000, speed: 100, eta: 9, elapsedSeconds: 2, percent: 10 };
@@ -100,15 +135,15 @@ describe("selectPrefillSnapshot", () => {
 
 describe("normalizeOmlxBaseUrl", () => {
 	test("accepts the server root and strips a provider /v1 suffix", () => {
-		expect(normalizeOmlxBaseUrl("http://127.0.0.1:8584")).toBe("http://127.0.0.1:8584");
-		expect(normalizeOmlxBaseUrl("http://127.0.0.1:8584/v1")).toBe("http://127.0.0.1:8584");
-		expect(normalizeOmlxBaseUrl("http://127.0.0.1:8584/v1/")).toBe("http://127.0.0.1:8584");
+		expect(normalizeServerBaseUrl("http://127.0.0.1:8584")).toBe("http://127.0.0.1:8584");
+		expect(normalizeServerBaseUrl("http://127.0.0.1:8584/v1")).toBe("http://127.0.0.1:8584");
+		expect(normalizeServerBaseUrl("http://127.0.0.1:8584/v1/")).toBe("http://127.0.0.1:8584");
 	});
 
 	test("rejects empty and non-HTTP values", () => {
-		expect(normalizeOmlxBaseUrl("")).toBeUndefined();
-		expect(normalizeOmlxBaseUrl("ftp://127.0.0.1:8584")).toBeUndefined();
-		expect(normalizeOmlxBaseUrl("not a url")).toBeUndefined();
+		expect(normalizeServerBaseUrl("")).toBeUndefined();
+		expect(normalizeServerBaseUrl("ftp://127.0.0.1:8584")).toBeUndefined();
+		expect(normalizeServerBaseUrl("not a url")).toBeUndefined();
 	});
 });
 
