@@ -1,7 +1,7 @@
 {
 	"name": "omlx-prefill",
-	"version": "0.3.0",
-	"description": "Shows live prefill progress polled from the omlx activity API, then retrospective prefill tok/s, for omlx models.",
+	"version": "0.4.1",
+	"description": "Shows model loading elapsed time and live prefill progress for omlx and direct splash models.",
 	"private": true,
 	"omp": {
 		"extensions": [
@@ -11,7 +11,7 @@
 			"enabled": {
 				"type": "boolean",
 				"default": true,
-				"description": "Show the omlx prefill progress row. Disabling clears the row."
+				"description": "Show local model loading and oMLX prefill progress below the editor."
 			},
 			"baseUrl": {
 				"type": "string",

@@ -10,8 +10,8 @@ export interface UsageBuckets {
 	cacheWrite: number;
 }
 
-export function isOmlxModel(model: ModelIdentity | undefined): model is ModelIdentity {
-	return model?.provider === "omlx";
+export function isTrackedModel(model: ModelIdentity | undefined): model is ModelIdentity {
+	return model?.provider === "omlx" || model?.provider === "splash";
 }
 
 export function modelKey(model: ModelIdentity): string {
@@ -65,6 +65,31 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function finiteNumber(value: unknown): number | undefined {
 	return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+export interface LoadingSnapshot {
+	elapsedSeconds: number;
+	percent?: number;
+}
+
+export function parseLoadingSnapshot(payload: unknown, modelId: string): LoadingSnapshot | undefined {
+	if (!isRecord(payload) || !isRecord(payload.active_models) || !Array.isArray(payload.active_models.models)) return undefined;
+	for (const model of payload.active_models.models) {
+		if (!isRecord(model) || model.id !== modelId || model.is_loading !== true) continue;
+		const elapsedSeconds = finiteNumber(model.loading_elapsed_seconds);
+		const estimatedSeconds = finiteNumber(model.loading_estimated_seconds);
+		const hasElapsed = elapsedSeconds !== undefined && elapsedSeconds >= 0;
+		const snapshot: LoadingSnapshot = { elapsedSeconds: hasElapsed ? elapsedSeconds : 0 };
+		if (hasElapsed && estimatedSeconds !== undefined && estimatedSeconds > 0) {
+			snapshot.percent = Math.max(0, Math.min(99, Math.floor((elapsedSeconds / estimatedSeconds) * 100)));
+		}
+		return snapshot;
+	}
+	return undefined;
+}
+
+export function parseSplashLoading(payload: unknown): boolean {
+	return isRecord(payload) && isRecord(payload.weights) && payload.weights.restoring === true;
 }
 
 /**
@@ -121,7 +146,7 @@ export function selectPrefillSnapshot(
 }
 
 /** Strip a trailing `/v1` (the provider base URL) so the admin path can be appended. */
-export function normalizeOmlxBaseUrl(raw: string): string | undefined {
+export function normalizeServerBaseUrl(raw: string): string | undefined {
 	const trimmed = raw.trim();
 	if (trimmed.length === 0) return undefined;
 	try {

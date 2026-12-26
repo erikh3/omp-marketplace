@@ -26,11 +26,20 @@ function spanRow(segments: readonly RowSegment[]): JSXNode {
  * Live prefill row: a native `meter` beside the stats. Tern draws the meter
  * as a bar; plain terminals paint the same node as 16 whole-cell blocks.
  */
-export function liveRow(snapshot: PrefillSnapshot | undefined, elapsedMs: number, columns: () => number): JSXNode {
+export function liveRow(snapshot: PrefillSnapshot | undefined, elapsedMs: number, columns: () => number, loading = false, loadingPercent?: number): JSXNode {
 	if (snapshot === undefined) {
+		if (loading && loadingPercent !== undefined) {
+			return (
+				<row key="row" gap="sm" align="center">
+					<text key="label" text="● loading" tone="accent" />
+					<meter key="meter" value={loadingPercent / 100} style="bar" size="md" tone="accent" label={`~${loadingPercent}%`} />
+					<text key="elapsed" text={formatDuration(elapsedMs)} />
+				</row>
+			);
+		}
 		return spanRow([
 			{ text: "● ", tone: "accent" },
-			{ text: "prefill ", tone: "muted" },
+			{ text: loading ? "loading " : "prefill ", tone: "muted" },
 			{ text: formatDuration(elapsedMs), tone: "text" },
 		]);
 	}
