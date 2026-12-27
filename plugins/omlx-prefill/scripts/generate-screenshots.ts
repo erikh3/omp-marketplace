@@ -99,7 +99,7 @@ function contextLine(): string {
 	].join("\n");
 }
 
-/** Editor card with a fake prompt and the model/status row. */
+/** Editor card with a fake prompt and the model/status row (Tern). */
 function editorCard(prompt: string, statusRate: string | undefined): string {
 	const top = 40;
 	const height = 88;
@@ -128,6 +128,40 @@ function editorCard(prompt: string, statusRate: string | undefined): string {
 	const costX = WIDTH - PAD - 18 - "$0.00".length * CHAR_W - 64;
 	parts.push(textElement(costX, statusBaseline, "$0.00", muted));
 	parts.push(`<circle cx="${WIDTH - PAD - 18 - 18}" cy="${statusBaseline - 4}" r="16" fill="#3a3048"/><text x="${WIDTH - PAD - 18 - 23}" y="${statusBaseline}" fill="${theme.hex("text")}" font-family="${FONT}" font-size="${FONT_SIZE}">↩</text>`);
+	return parts.join("\n");
+}
+
+/** Breadcrumb status line and bare prompt line (plain terminal). */
+function terminalEditor(prompt: string, statusRate: string | undefined): string {
+	const top = 40;
+	const statusBaseline = top + 20;
+	const promptBaseline = top + 48;
+	const lavender = "#c4b5fd";
+	const blue = "#7dd3fc";
+	const amber = "#fbbf24";
+	const muted = theme.hex("muted");
+	const parts: string[] = [];
+	let x = PAD;
+	const segment = (text: string, fill: string, separator = true) => {
+		parts.push(textElement(x, statusBaseline, text, fill));
+		x += text.length * CHAR_W + 10;
+		if (separator) {
+			parts.push(textElement(x, statusBaseline, "▶", muted));
+			x += CHAR_W + 10;
+		}
+	};
+	segment("⌁", muted);
+	segment("✎", "#4ade80");
+	segment("◉ Muse Glimmer 1.5 Meta INT4", lavender);
+	segment("▸ ~/Work/dotfiles", blue);
+	segment(`⎇ main *1`, amber, false);
+	const meterX = x + 16;
+	const meterW = 120;
+	parts.push(`<rect x="${meterX.toFixed(1)}" y="${(statusBaseline - 8).toFixed(1)}" width="${meterW}" height="2" fill="#4a3f5e"/>`);
+	parts.push(textElement(WIDTH - PAD - 18 - "▦ 2.5%/1M".length * CHAR_W, statusBaseline, "▦ 2.5%/1M", muted));
+	parts.push(`<path d="M ${PAD} ${statusBaseline + 12} L ${PAD + 18} ${statusBaseline + 12} L ${PAD + 18} ${promptBaseline - 2}" fill="none" stroke="#4ade80" stroke-width="2"/>`);
+	parts.push(textElement(PAD + 18, promptBaseline, prompt, theme.hex("text")));
+	parts.push(textElement(PAD + 18 + prompt.length * CHAR_W + 1, promptBaseline, "▏", "#c084fc"));
 	return parts.join("\n");
 }
 
@@ -201,14 +235,14 @@ mkdirSync(outDir, { recursive: true });
 
 for (const fixture of fixtures) {
 	for (const host of ["terminal", "tern"] as const) {
-		const widgetBaseline = 40 + 88 + 34;
+		const widgetBaseline = host === "tern" ? 40 + 88 + 34 : 40 + 48 + 34;
 		const widget = host === "terminal" ? terminalWidgetRow(fixture.node, widgetBaseline) : ternWidgetRow(fixture.node, widgetBaseline);
 		const height = widgetBaseline + 24;
 		const svg = [
 			`<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}" viewBox="0 0 ${WIDTH} ${height}">`,
 			`<rect width="100%" height="100%" rx="8" fill="${BG}"/>`,
-			contextLine(),
-			editorCard(fixture.prompt, fixture.statusRate),
+			...(host === "tern" ? [contextLine()] : []),
+			host === "tern" ? editorCard(fixture.prompt, fixture.statusRate) : terminalEditor(fixture.prompt, fixture.statusRate),
 			widget,
 			`</svg>`,
 		].join("\n");

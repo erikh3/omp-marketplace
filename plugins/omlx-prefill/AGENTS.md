@@ -64,10 +64,12 @@ How generation works, in `scripts/generate-screenshots.ts`:
   (`paintNode`), so the meter renders as 16 whole-cell blocks.
 - Tern frames render the native tree (`describeTree`) with a fractional-width
   meter, which is how Tern draws a `meter` node.
-- The editor card, context line, and status row are hand-drawn with fake
-  prompts. The widget row itself is painted from code.
+- The chrome is hand-drawn with fake prompts, per host: Tern frames use the
+  editor card, context line, and status row; terminal frames use the
+  breadcrumb status line and bare prompt line. The widget row itself is
+  painted from code.
 
 After regenerating, inspect every PNG. Confirm the prefill stats, the `~62%`
 loading meter, the decoding line, and the done row, and confirm the terminal
-and Tern frames differ only in the meter rendering. Commit the regenerated
-PNG and SVG files together with the code change.
+frames use the breadcrumb chrome while Tern frames use the card. Commit the
+regenerated PNG and SVG files together with the code change.
