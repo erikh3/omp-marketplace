@@ -1,50 +1,58 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="992" height="152" viewBox="0 0 992 152">
-<rect width="100%" height="100%" rx="8" fill="#111114"/>
-<rect width="100%" height="28" rx="8" fill="#1c1c22"/>
-<circle cx="20" cy="14" r="5" fill="#ff5f57"/><circle cx="40" cy="14" r="5" fill="#febc38"/><circle cx="60" cy="14" r="5" fill="#28c840"/>
-<text x="76.0" y="19.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">omp · omlx-prefill · terminal</text>
-<text x="16.0" y="58.0" fill="#8f97a5" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">omlx/Muse-Glimmer-1.5-30B-INT4-Q4_K</text>
-<text x="16.0" y="78.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">&gt; Summarize the prefill path</text>
-<text x="16.0" y="98.0" fill="#89d281" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">✓</text>
-<text x="25.6" y="98.0" fill="#89d281" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15"> </text>
-<text x="35.2" y="98.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">p</text>
-<text x="44.8" y="98.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">r</text>
-<text x="54.4" y="98.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">e</text>
-<text x="64.0" y="98.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">f</text>
-<text x="73.6" y="98.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">i</text>
-<text x="83.2" y="98.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">l</text>
-<text x="92.8" y="98.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">l</text>
-<text x="102.4" y="98.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15"> </text>
-<text x="112.0" y="98.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">3</text>
-<text x="121.6" y="98.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">0</text>
-<text x="131.2" y="98.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">,</text>
-<text x="140.8" y="98.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">6</text>
-<text x="150.4" y="98.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">5</text>
-<text x="160.0" y="98.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">8</text>
-<text x="169.6" y="98.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15"> </text>
-<text x="179.2" y="98.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">t</text>
-<text x="188.8" y="98.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">o</text>
-<text x="198.4" y="98.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">k</text>
-<text x="208.0" y="98.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15"> </text>
-<text x="217.6" y="98.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">i</text>
-<text x="227.2" y="98.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">n</text>
-<text x="236.8" y="98.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15"> </text>
-<text x="246.4" y="98.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">6</text>
-<text x="256.0" y="98.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">8</text>
-<text x="265.6" y="98.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">.</text>
-<text x="275.2" y="98.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">0</text>
-<text x="284.8" y="98.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">s</text>
-<text x="294.4" y="98.0" fill="#8f97a5" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15"> </text>
-<text x="304.0" y="98.0" fill="#8f97a5" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">·</text>
-<text x="313.6" y="98.0" fill="#8f97a5" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15"> </text>
-<text x="323.2" y="98.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">4</text>
-<text x="332.8" y="98.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">5</text>
-<text x="342.4" y="98.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">1</text>
-<text x="352.0" y="98.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15"> </text>
-<text x="361.6" y="98.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">t</text>
-<text x="371.2" y="98.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">o</text>
-<text x="380.8" y="98.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">k</text>
-<text x="390.4" y="98.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">/</text>
-<text x="400.0" y="98.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">s</text>
-<text x="16.0" y="118.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">belowEditor placement · chrome is illustrative</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="992" height="186" viewBox="0 0 992 186">
+<rect width="100%" height="100%" rx="8" fill="#17121f"/>
+<rect x="16" y="26" width="960" height="2" fill="#3a3048"/>
+<rect x="16" y="26" width="192" height="2" fill="#c9c9d6"/>
+<text x="482.0" y="18.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">20%</text>
+<rect x="16" y="40" width="960" height="88" rx="12" fill="#241d33" stroke="#4a3f5e"/>
+<text x="34.0" y="78.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">Refactor the widget rendering to share the span helper.</text>
+<rect x="34" y="93" width="293.6" height="26" rx="13" fill="#2e2542" stroke="#4a3f5e"/>
+<circle cx="50" cy="106" r="5" fill="none" stroke="#febc38" stroke-width="2"/>
+<text x="62.0" y="110.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">Muse Glimmer 1.5 Meta INT4</text>
+<text x="311.6" y="110.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">▾</text>
+<text x="351.6" y="110.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">451 tok/s</text>
+<text x="462.0" y="110.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">⎇ feat/omlx-prefill-decode-rate</text>
+<text x="783.6" y="110.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">#89</text>
+<text x="846.0" y="110.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">$0.00</text>
+<circle cx="940" cy="106" r="16" fill="#3a3048"/><text x="935" y="110" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">↩</text>
+<text x="16.0" y="162.0" fill="#89d281" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">✓</text>
+<text x="25.6" y="162.0" fill="#89d281" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15"> </text>
+<text x="35.2" y="162.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">p</text>
+<text x="44.8" y="162.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">r</text>
+<text x="54.4" y="162.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">e</text>
+<text x="64.0" y="162.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">f</text>
+<text x="73.6" y="162.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">i</text>
+<text x="83.2" y="162.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">l</text>
+<text x="92.8" y="162.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">l</text>
+<text x="102.4" y="162.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15"> </text>
+<text x="112.0" y="162.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">3</text>
+<text x="121.6" y="162.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">0</text>
+<text x="131.2" y="162.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">,</text>
+<text x="140.8" y="162.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">6</text>
+<text x="150.4" y="162.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">5</text>
+<text x="160.0" y="162.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">8</text>
+<text x="169.6" y="162.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15"> </text>
+<text x="179.2" y="162.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">t</text>
+<text x="188.8" y="162.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">o</text>
+<text x="198.4" y="162.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">k</text>
+<text x="208.0" y="162.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15"> </text>
+<text x="217.6" y="162.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">i</text>
+<text x="227.2" y="162.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">n</text>
+<text x="236.8" y="162.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15"> </text>
+<text x="246.4" y="162.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">6</text>
+<text x="256.0" y="162.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">8</text>
+<text x="265.6" y="162.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">.</text>
+<text x="275.2" y="162.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">0</text>
+<text x="284.8" y="162.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">s</text>
+<text x="294.4" y="162.0" fill="#8f97a5" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15"> </text>
+<text x="304.0" y="162.0" fill="#8f97a5" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">·</text>
+<text x="313.6" y="162.0" fill="#8f97a5" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15"> </text>
+<text x="323.2" y="162.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">4</text>
+<text x="332.8" y="162.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">5</text>
+<text x="342.4" y="162.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">1</text>
+<text x="352.0" y="162.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15"> </text>
+<text x="361.6" y="162.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">t</text>
+<text x="371.2" y="162.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">o</text>
+<text x="380.8" y="162.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">k</text>
+<text x="390.4" y="162.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">/</text>
+<text x="400.0" y="162.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">s</text>
 </svg>

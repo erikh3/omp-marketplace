@@ -3,8 +3,11 @@
  * model server. The terminal frames paint the real widget through pi-tui's
  * terminal painters (`paintNode`); the Tern frames render the real native
  * tree (`describeTree`) with a fractional-width meter, which is how Tern
- * draws a `meter` node. The surrounding chrome (model line, editor line,
- * footer) is illustrative; the widget row itself is painted, not typed.
+ * draws a `meter` node.
+ *
+ * The editor card, context line, and status row are hand-drawn to resemble
+ * a real OMP session, with fake prompts. Only the widget row below the
+ * editor comes from the code.
  *
  * Requires `rsvg-convert` (brew install librsvg) to rasterize SVG to PNG.
  * Run from the plugin directory: `bun run screenshots`
@@ -25,9 +28,12 @@ const FONT_SIZE = 15;
 const CHAR_W = 9.6;
 const LINE_H = 20;
 const PAD = 16;
-const TITLE_H = 28;
-const BG = "#111114";
+const BG = "#17121f";
+const CARD_BG = "#241d33";
+const CARD_BORDER = "#4a3f5e";
 const FONT = "SF Mono, Menlo, DejaVu Sans Mono, monospace";
+const COLS = 100;
+const WIDTH = Math.round(PAD * 2 + COLS * CHAR_W);
 
 interface TreeNode {
 	k: string;
@@ -82,22 +88,51 @@ function textElement(x: number, y: number, text: string, fill: string, bold = fa
 	return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" fill="${fill}" font-family="${FONT}" font-size="${FONT_SIZE}"${bold ? ' font-weight="bold"' : ""}>${escapeXml(text)}</text>`;
 }
 
-function frame(title: string, bodyRows: string[], width: number): string {
-	const height = TITLE_H + PAD + bodyRows.length * LINE_H + PAD + 12;
+/** Context-usage line above the editor, as in a real session. */
+function contextLine(): string {
+	const y = 26;
+	const trackW = WIDTH - PAD * 2;
+	return [
+		`<rect x="${PAD}" y="${y}" width="${trackW}" height="2" fill="#3a3048"/>`,
+		`<rect x="${PAD}" y="${y}" width="${Math.round(trackW * 0.2)}" height="2" fill="#c9c9d6"/>`,
+		textElement(WIDTH / 2 - 14, y - 8, "20%", theme.hex("muted")),
+	].join("\n");
+}
+
+/** Editor card with a fake prompt and the model/status row. */
+function editorCard(prompt: string, statusRate: string | undefined): string {
+	const top = 40;
+	const height = 88;
+	const innerX = PAD + 18;
+	const promptBaseline = top + 38;
+	const statusBaseline = top + height - 18;
+	const pillText = "Muse Glimmer 1.5 Meta INT4";
+	const pillW = pillText.length * CHAR_W + 44;
 	const parts: string[] = [
-		`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
-		`<rect width="100%" height="100%" rx="8" fill="${BG}"/>`,
-		`<rect width="100%" height="${TITLE_H}" rx="8" fill="#1c1c22"/>`,
-		`<circle cx="20" cy="${TITLE_H / 2}" r="5" fill="#ff5f57"/><circle cx="40" cy="${TITLE_H / 2}" r="5" fill="#febc38"/><circle cx="60" cy="${TITLE_H / 2}" r="5" fill="#28c840"/>`,
-		textElement(76, TITLE_H / 2 + 5, title, theme.hex("muted")),
-		...bodyRows,
-		`</svg>`,
+		`<rect x="${PAD}" y="${top}" width="${WIDTH - PAD * 2}" height="${height}" rx="12" fill="${CARD_BG}" stroke="${CARD_BORDER}"/>`,
+		textElement(innerX, promptBaseline, prompt, theme.hex("text")),
+		`<rect x="${innerX}" y="${statusBaseline - 17}" width="${pillW}" height="26" rx="13" fill="#2e2542" stroke="${CARD_BORDER}"/>`,
+		`<circle cx="${innerX + 16}" cy="${statusBaseline - 4}" r="5" fill="none" stroke="${theme.hex("accent")}" stroke-width="2"/>`,
+		textElement(innerX + 28, statusBaseline, pillText, theme.hex("text")),
+		textElement(innerX + pillW - 16, statusBaseline, "▾", theme.hex("muted")),
 	];
+	let x = innerX + pillW + 24;
+	const muted = theme.hex("muted");
+	if (statusRate !== undefined) {
+		parts.push(textElement(x, statusBaseline, statusRate, muted));
+		x += statusRate.length * CHAR_W + 24;
+	}
+	parts.push(textElement(x, statusBaseline, "⎇ feat/omlx-prefill-decode-rate", muted));
+	x += "⎇ feat/omlx-prefill-decode-rate".length * CHAR_W + 24;
+	parts.push(textElement(x, statusBaseline, "#89", muted));
+	const costX = WIDTH - PAD - 18 - "$0.00".length * CHAR_W - 64;
+	parts.push(textElement(costX, statusBaseline, "$0.00", muted));
+	parts.push(`<circle cx="${WIDTH - PAD - 18 - 18}" cy="${statusBaseline - 4}" r="16" fill="#3a3048"/><text x="${WIDTH - PAD - 18 - 23}" y="${statusBaseline}" fill="${theme.hex("text")}" font-family="${FONT}" font-size="${FONT_SIZE}">↩</text>`);
 	return parts.join("\n");
 }
 
 function terminalWidgetRow(node: JSXNode, baseline: number): string {
-	const block = paintNode(env, node as unknown as UiNode, 100);
+	const block = paintNode(env, node as unknown as UiNode, COLS);
 	const grids = cellGrid(block.rows);
 	const y = baseline;
 	const out: string[] = [];
@@ -118,7 +153,7 @@ function terminalWidgetRow(node: JSXNode, baseline: number): string {
 }
 
 function ternWidgetRow(node: JSXNode, baseline: number): string {
-	const tree = describeTree(node as unknown as UiNode, env, 100) as TreeNode;
+	const tree = describeTree(node as unknown as UiNode, env, COLS) as TreeNode;
 	const children = tree.c ?? [];
 	const y = baseline;
 	let x = PAD;
@@ -154,11 +189,11 @@ function ternWidgetRow(node: JSXNode, baseline: number): string {
 
 const prefillSnapshot: PrefillSnapshot = { requestId: "live", processed: 24576, total: 31200, speed: 524, eta: 13, elapsedSeconds: 12, percent: 79 };
 
-const fixtures: { name: string; model: string; node: JSXNode }[] = [
-	{ name: "prefill", model: "omlx/Muse-Glimmer-1.5-30B-INT4-Q4_K", node: liveRow(prefillSnapshot, 12000, () => 100) },
-	{ name: "loading", model: "omlx/Muse-Glimmer-1.5-30B-INT4-Q4_K", node: liveRow(undefined, 12400, () => 100, true, 62) },
-	{ name: "decoding", model: "omlx/Muse-Glimmer-1.5-30B-INT4-Q4_K", node: decodingRow(12000, { generatedTokens: 527, tokensPerSecond: 54.4 }) },
-	{ name: "done", model: "omlx/Muse-Glimmer-1.5-30B-INT4-Q4_K", node: doneRow({ ttftMs: 68000, processed: 30658, rate: 450.85, cacheRead: 0 }) },
+const fixtures: { name: string; prompt: string; statusRate?: string; node: JSXNode }[] = [
+	{ name: "prefill", prompt: "Explain how the prefill path works in oMLX, including the 2048-token chunks.", statusRate: "524 tok/s", node: liveRow(prefillSnapshot, 12000, () => COLS) },
+	{ name: "loading", prompt: "Fix the flaky test in test/index.test.ts and re-run the suite.", node: liveRow(undefined, 12400, () => COLS, true, 62) },
+	{ name: "decoding", prompt: "Draft a summary of this quarter's local model evaluation.", statusRate: "54 tok/s", node: decodingRow(12000, { generatedTokens: 527, tokensPerSecond: 54.4 }) },
+	{ name: "done", prompt: "Refactor the widget rendering to share the span helper.", statusRate: "451 tok/s", node: doneRow({ ttftMs: 68000, processed: 30658, rate: 450.85, cacheRead: 0 }) },
 ];
 
 const outDir = join(import.meta.dir, "..", "screenshots");
@@ -166,18 +201,20 @@ mkdirSync(outDir, { recursive: true });
 
 for (const fixture of fixtures) {
 	for (const host of ["terminal", "tern"] as const) {
-		const baseline = (row: number) => TITLE_H + PAD + (row + 1) * LINE_H - 6;
-		const widget = host === "terminal" ? terminalWidgetRow(fixture.node, baseline(2)) : ternWidgetRow(fixture.node, baseline(2));
-		const rows = [
-			textElement(PAD, baseline(0), fixture.model, theme.hex("dim")),
-			textElement(PAD, baseline(1), "> Summarize the prefill path", theme.hex("text")),
+		const widgetBaseline = 40 + 88 + 34;
+		const widget = host === "terminal" ? terminalWidgetRow(fixture.node, widgetBaseline) : ternWidgetRow(fixture.node, widgetBaseline);
+		const height = widgetBaseline + 24;
+		const svg = [
+			`<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}" viewBox="0 0 ${WIDTH} ${height}">`,
+			`<rect width="100%" height="100%" rx="8" fill="${BG}"/>`,
+			contextLine(),
+			editorCard(fixture.prompt, fixture.statusRate),
 			widget,
-			textElement(PAD, baseline(3), "belowEditor placement · chrome is illustrative", theme.hex("muted")),
-		];
-		const svg = frame(`omp · omlx-prefill · ${host}`, rows, Math.round(PAD * 2 + 100 * CHAR_W));
+			`</svg>`,
+		].join("\n");
 		const base = join(outDir, `${host}-${fixture.name}`);
 		writeFileSync(`${base}.svg`, svg);
-		const result = spawnSync("rsvg-convert", ["-w", String(Math.round(PAD * 2 + 100 * CHAR_W)), `${base}.svg`, "-o", `${base}.png`], { encoding: "utf8" });
+		const result = spawnSync("rsvg-convert", ["-w", String(WIDTH), `${base}.svg`, "-o", `${base}.png`], { encoding: "utf8" });
 		if (result.status !== 0 || !existsSync(`${base}.png`)) {
 			throw new Error(`rsvg-convert failed for ${base}.png (install librsvg: brew install librsvg): ${result.stderr ?? ""}`);
 		}

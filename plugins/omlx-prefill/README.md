@@ -46,9 +46,10 @@ The retrospective rate counts `usage.input + usage.cacheWrite`, because cached p
 ## Screenshots
 
 Generated from the widget code, not captured from a live model server. The
-terminal frames paint the row through pi-tui's terminal painters, so the meter
-is 16 whole-cell blocks. Tern frames render the native tree, where the meter
-is a fractional-width bar. The surrounding chrome is illustrative.
+editor card and status row are hand-drawn with fake prompts to resemble a
+real session. The terminal frames paint the row through pi-tui's terminal
+painters, so the meter is 16 whole-cell blocks. Tern frames render the native
+tree, where the meter is a fractional-width bar.
 
 ![Prefill row in a plain terminal](screenshots/terminal-prefill.png)
 
