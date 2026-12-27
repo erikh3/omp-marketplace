@@ -36,7 +36,8 @@ interface ContextStub {
 	ui: { setWidget(key: string, content: unknown, options?: { placement?: string }): void };
 }
 
-function makeWorld(model: ModelStub | undefined): { handlers: Map<string, (event: unknown, ctx: ContextStub) => unknown>; calls: WidgetCall[]; ctx: ContextStub } {
+function makeWorld(initialModel: ModelStub | undefined): { handlers: Map<string, (event: unknown, ctx: ContextStub) => unknown>; calls: WidgetCall[]; ctx: ContextStub; setModel(model: ModelStub | undefined): void } {
+	let currentModel = initialModel;
 	const handlers = new Map<string, (event: unknown, ctx: ContextStub) => unknown>();
 	const calls: WidgetCall[] = [];
 	const pi = {
@@ -52,7 +53,7 @@ function makeWorld(model: ModelStub | undefined): { handlers: Map<string, (event
 		modelRegistry: {
 			getApiKeyAndHeaders: async (model) => ({ ok: true, apiKey: model.apiKey, headers: model.apiKey === undefined ? undefined : { Authorization: `Bearer ${model.apiKey}` } }),
 		},
-		models: { current: () => model },
+		models: { current: () => currentModel },
 		getContextUsage: () => ({ tokens: 30658, contextWindow: 1048576, percent: 3 }),
 		ui: {
 			setWidget: (key: string, content: unknown, options?: { placement?: string }) => {
@@ -61,8 +62,16 @@ function makeWorld(model: ModelStub | undefined): { handlers: Map<string, (event
 		},
 	};
 	omlxPrefill(pi);
-	return { handlers, calls, ctx };
+	return { handlers, calls, ctx, setModel: (model) => { currentModel = model; } };
 }
+
+function stubFetch(handler: (input: unknown, init?: RequestInit) => Promise<unknown>): () => void {
+	const originalFetch = globalThis.fetch;
+	globalThis.fetch = handler as unknown as typeof fetch;
+	return () => { globalThis.fetch = originalFetch; };
+}
+
+const emptyActivity = async () => ({ ok: true, status: 200, json: async () => ({ active_models: { models: [] } }) });
 
 function renderLastCall(calls: WidgetCall[], width = 80): unknown {
 	const last = calls.at(-1);
@@ -85,14 +94,171 @@ function allTextOf(node: UiNode): string {
 	}).join(" ");
 }
 
+
 describe("omlx-prefill extension", () => {
 	test("registers turn, update, and end handlers", () => {
 		const { handlers } = makeWorld({ id: "Muse-Glimmer-1.5-30B-INT4-Q4_K", provider: "omlx" });
 		expect(handlers.has("turn_start")).toBe(true);
 		expect(handlers.has("message_update")).toBe(true);
 		expect(handlers.has("turn_end")).toBe(true);
+		expect(handlers.has("session_switch")).toBe(true);
+		expect(handlers.has("session_clear")).toBe(true);
 	});
+	describe("provider switching", () => {
+		const omlxModel: ModelStub = { id: "glimmer", provider: "omlx" };
+		const splashModel: ModelStub = { id: "glimmer", provider: "splash", baseUrl: "http://127.0.0.1:8583/v1", apiKey: "local-secret" };
+		const haiModel: ModelStub = { id: "gpt-6.1-terra", provider: "hai-openai" };
 
+		test("hides the row when the next turn starts on an untracked provider", async () => {
+			const restore = stubFetch(async () => emptyActivity());
+			try {
+				const { handlers, calls, ctx, setModel } = makeWorld(omlxModel);
+				await handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
+				expect(typeof calls.at(-1)?.content).toBe("function");
+				setModel(haiModel);
+				await handlers.get("turn_start")?.({ turnIndex: 1, timestamp: 2 }, ctx);
+				expect(calls.at(-1)?.content).toBeUndefined();
+			} finally {
+				restore();
+			}
+		});
+
+		test("shows the row when switching from an untracked provider to omlx", async () => {
+			const restore = stubFetch(async () => emptyActivity());
+			try {
+				const { handlers, calls, ctx, setModel } = makeWorld(haiModel);
+				await handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
+				expect(calls.at(-1)?.content).toBeUndefined();
+				setModel(omlxModel);
+				await handlers.get("turn_start")?.({ turnIndex: 1, timestamp: 2 }, ctx);
+				expect(typeof calls.at(-1)?.content).toBe("function");
+				expect(childTextOf(renderLastCall(calls) as UiNode)).toContain("● prefill");
+			} finally {
+				restore();
+			}
+		});
+
+		test("switching omlx to splash polls the splash base URL, not the oMLX admin API", async () => {
+			const requests: string[] = [];
+			const restore = stubFetch(async (input) => {
+				requests.push(String(input));
+				return { ok: true, status: 200, json: async () => ({ weights: { restoring: false } }) };
+			});
+			try {
+				const { handlers, calls, ctx, setModel } = makeWorld(omlxModel);
+				await handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
+				setModel(splashModel);
+				await handlers.get("turn_start")?.({ turnIndex: 1, timestamp: 2 }, ctx);
+				expect(requests.at(-1)).toBe("http://127.0.0.1:8583/status");
+				expect(requests).not.toContain("http://127.0.0.1:8583/admin/api/activity");
+				expect(childTextOf(renderLastCall(calls) as UiNode)).toContain("● prefill");
+			} finally {
+				restore();
+			}
+		});
+
+		test("switching splash to omlx polls the plugin base URL", async () => {
+			const requests: string[] = [];
+			const restore = stubFetch(async (input) => {
+				requests.push(String(input));
+				return { ok: true, status: 200, json: async () => ({ active_models: { models: [] } }) };
+			});
+			try {
+				const { handlers, ctx, setModel } = makeWorld(splashModel);
+				await handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
+				setModel(omlxModel);
+				await handlers.get("turn_start")?.({ turnIndex: 1, timestamp: 2 }, ctx);
+				expect(requests.at(-1)).toBe("http://127.0.0.1:8584/admin/api/activity");
+			} finally {
+				restore();
+			}
+		});
+
+		test("switching between omlx models drops the previous model's snapshot", async () => {
+			let payload = { active_models: { models: [{ id: "model-a", prefilling: [{ request_id: "a", processed: 2048, total: 4096, speed: 100, eta: 20, elapsed: 0.1 }] }] } };
+			const restore = stubFetch(async () => ({ ok: true, status: 200, json: async () => payload }));
+			try {
+				const { handlers, calls, ctx, setModel } = makeWorld({ id: "model-a", provider: "omlx" });
+				await handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
+				expect((renderLastCall(calls) as UiNode).children().some((child) => child.kind === "meter")).toBe(true);
+				payload = { active_models: { models: [] } };
+				setModel({ id: "model-b", provider: "omlx" });
+				await handlers.get("turn_start")?.({ turnIndex: 1, timestamp: 2 }, ctx);
+				const row = renderLastCall(calls) as UiNode;
+				expect(row.children().some((child) => child.kind === "meter")).toBe(false);
+				expect(childTextOf(row)).toContain("● prefill");
+			} finally {
+				restore();
+			}
+		});
+
+		test("a switch during prefill clears the row instead of showing decoding", async () => {
+			const restore = stubFetch(async () => emptyActivity());
+			try {
+				const { handlers, calls, ctx, setModel } = makeWorld(omlxModel);
+				await handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
+				setModel(haiModel);
+				handlers.get("message_update")?.({ assistantMessageEvent: { type: "thinking_start" } }, ctx);
+				expect(calls.at(-1)?.content).toBeUndefined();
+			} finally {
+				restore();
+			}
+		});
+
+		test("a switch to another tracked model during prefill clears the row", async () => {
+			const restore = stubFetch(async () => emptyActivity());
+			try {
+				const { handlers, calls, ctx, setModel } = makeWorld(omlxModel);
+				await handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
+				setModel({ id: "other", provider: "omlx" });
+				handlers.get("message_update")?.({ assistantMessageEvent: { type: "thinking_start" } }, ctx);
+				expect(calls.at(-1)?.content).toBeUndefined();
+			} finally {
+				restore();
+			}
+		});
+
+		test("a switch during decoding suppresses the retrospective row", () => {
+			const { handlers, calls, ctx, setModel } = makeWorld(omlxModel);
+			handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
+			handlers.get("message_update")?.({ assistantMessageEvent: { type: "thinking_start" } }, ctx);
+			setModel(haiModel);
+			handlers.get("turn_end")?.(
+				{ turnIndex: 0, message: { role: "assistant", usage: { input: 34, output: 3, cacheRead: 30624, cacheWrite: 0 } } },
+				ctx,
+			);
+			expect(calls.at(-1)?.content).toBeUndefined();
+		});
+
+		test("session_switch and session_clear clear a retained retrospective row", () => {
+			const { handlers, calls, ctx } = makeWorld(omlxModel);
+			handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
+			handlers.get("message_update")?.({ assistantMessageEvent: { type: "thinking_start" } }, ctx);
+			handlers.get("turn_end")?.(
+				{ turnIndex: 0, message: { role: "assistant", usage: { input: 34, output: 3, cacheRead: 30624, cacheWrite: 0 } } },
+				ctx,
+			);
+			expect(childTextOf(renderLastCall(calls) as UiNode)).toContain("✓ prefill");
+			handlers.get("session_switch")?.({}, ctx);
+			expect(calls.at(-1)?.content).toBeUndefined();
+			handlers.get("session_clear")?.({}, ctx);
+			expect(calls.at(-1)?.content).toBeUndefined();
+		});
+
+		test("clears the row when no model is current or a splash model has no base URL", async () => {
+			const restore = stubFetch(async () => emptyActivity());
+			try {
+				const noModel = makeWorld(undefined);
+				await noModel.handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, noModel.ctx);
+				expect(noModel.calls.at(-1)?.content).toBeUndefined();
+				const noBaseUrl = makeWorld({ id: "glimmer", provider: "splash" });
+				await noBaseUrl.handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, noBaseUrl.ctx);
+				expect(noBaseUrl.calls.at(-1)?.content).toBeUndefined();
+			} finally {
+				restore();
+			}
+		});
+	});
 	test("shows a live row below the editor for tracked local providers", async () => {
 		const originalFetch = globalThis.fetch;
 		globalThis.fetch = (async () => ({ ok: true, status: 200, json: async () => ({ active_models: { models: [] } }) })) as unknown as typeof fetch;
@@ -123,6 +289,70 @@ describe("omlx-prefill extension", () => {
 		expect(row).toContain("30,624 cached");
 	});
 
+	test("shows server-reported decode rate after the first token", async () => {
+		let payload: unknown = { active_models: { models: [] } };
+		const restore = stubFetch(async () => ({ ok: true, status: 200, json: async () => payload }));
+		try {
+			const { handlers, calls, ctx } = makeWorld({ id: "glimmer", provider: "omlx" });
+			await handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
+			payload = { active_models: { models: [{ id: "glimmer", generating: [{ request_id: "gen", elapsed_seconds: 0.5, generated_tokens: 527, tokens_per_second: 54.4 }] }] } };
+			await handlers.get("message_update")?.({ assistantMessageEvent: { type: "thinking_start" } }, ctx);
+			const row = childTextOf(renderLastCall(calls) as UiNode);
+			expect(row).toContain("first token");
+			expect(row).toContain("54 tok/s");
+			expect(row).toContain("527 tok");
+			handlers.get("turn_end")?.({ turnIndex: 0, message: { role: "user", content: [] } }, ctx);
+		} finally {
+			restore();
+		}
+	});
+
+	test("ignores a concurrent session's older request on the same model", async () => {
+		const restore = stubFetch(async () => ({
+			ok: true,
+			status: 200,
+			json: async () => ({
+				active_models: {
+					models: [{
+						id: "glimmer",
+						prefilling: [
+							{ request_id: "other-session", processed: 9999, total: 10000, speed: 100, eta: 1, elapsed: 120 },
+							{ request_id: "this-turn", processed: 2048, total: 4096, speed: 100, eta: 20, elapsed: 1 },
+						],
+					}],
+				},
+			}),
+		}));
+		try {
+			const { handlers, calls, ctx } = makeWorld({ id: "glimmer", provider: "omlx" });
+			await handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
+			const meter = (renderLastCall(calls) as UiNode).children().find((child) => child.kind === "meter");
+			expect((meter?.props() as { label?: string }).label).toBe("50%");
+			handlers.get("turn_end")?.({ turnIndex: 0, message: { role: "user", content: [] } }, ctx);
+		} finally {
+			restore();
+		}
+	});
+
+	test("splash decode keeps the static row without polling /status again", async () => {
+		let requests = 0;
+		const restore = stubFetch(async () => {
+			requests += 1;
+			return { ok: true, status: 200, json: async () => ({ weights: { restoring: false } }) };
+		});
+		try {
+			const { handlers, calls, ctx } = makeWorld({ id: "glimmer", provider: "splash", baseUrl: "http://127.0.0.1:8583/v1", apiKey: "local-secret" });
+			await handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
+			const afterStart = requests;
+			await handlers.get("message_update")?.({ assistantMessageEvent: { type: "thinking_start" } }, ctx);
+			expect(requests).toBe(afterStart);
+			expect(childTextOf(renderLastCall(calls) as UiNode)).toContain("first token");
+			handlers.get("turn_end")?.({ turnIndex: 0, message: { role: "user", content: [] } }, ctx);
+		} finally {
+			restore();
+		}
+	});
+
 	test("clears the row for unrelated providers", () => {
 		const { handlers, calls, ctx } = makeWorld({ id: "gpt-6.1-terra", provider: "hai-openai" });
 		handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
@@ -144,7 +374,7 @@ describe("omlx-prefill extension", () => {
 			expect(allTextOf(loading)).toContain("loading");
 			const meter = loading.children().find((child) => child.kind === "meter");
 			expect((meter?.props() as { label?: string }).label).toBe("~62%");
-			expect(allTextOf(loading)).toContain("12.4s");
+			expect(allTextOf(loading)).toContain("12s");
 			expect(requests.at(-1)).toContain("/admin/api/activity");
 			handlers.get("message_update")?.({ assistantMessageEvent: { type: "thinking_start" } }, ctx);
 			expect(allTextOf(renderLastCall(calls) as UiNode)).toContain("first token");
@@ -159,7 +389,7 @@ describe("omlx-prefill extension", () => {
 		let requestedUrl = "";
 		globalThis.fetch = (async (input) => {
 			requestedUrl = String(input);
-			return { ok: true, status: 200, json: async () => ({ active_models: { models: [{ id: "glimmer", is_loading: false, prefilling: [{ request_id: "live", processed: 2048, total: 4096, speed: 100, eta: 20, elapsed: 3 }] }] } }) };
+			return { ok: true, status: 200, json: async () => ({ active_models: { models: [{ id: "glimmer", is_loading: false, prefilling: [{ request_id: "live", processed: 2048, total: 4096, speed: 100, eta: 20, elapsed: 0.1 }] }] } }) };
 		}) as typeof fetch;
 		try {
 			const { handlers, calls, ctx } = makeWorld({ id: "glimmer", provider: "omlx" });

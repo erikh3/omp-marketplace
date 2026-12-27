@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
 	computePrefillRate,
+	formatClockDuration,
 	formatRate,
 	formatShortTokens,
 	formatTokens,
@@ -12,9 +13,11 @@ import {
 	normalizeServerBaseUrl,
 	parseLoadingSnapshot,
 	parsePrefillSnapshots,
+	parseGeneratingSnapshots,
 	parseSplashLoading,
 	processedTokens,
 	selectPrefillSnapshot,
+	selectGeneratingSnapshot,
 	segmentsToText,
 	type PrefillSnapshot,
 } from "../src/core.ts";
@@ -25,6 +28,12 @@ describe("isTrackedModel", () => {
 		expect(isTrackedModel({ id: "Muse-Glimmer-1.5-30B-INT4-Q4_K", provider: "splash" })).toBe(true);
 		expect(isTrackedModel({ id: "gpt-6.1-terra", provider: "hai-openai" })).toBe(false);
 		expect(isTrackedModel(undefined)).toBe(false);
+	});
+
+	test("provider match is exact: case, whitespace, and other providers fail", () => {
+		for (const provider of ["OMLX", "Omlx", "omlx ", " splash", "hai-anthropic", "claude", "google", "openai", ""]) {
+			expect(isTrackedModel({ id: "x", provider })).toBe(false);
+		}
 	});
 });
 
@@ -131,6 +140,56 @@ describe("selectPrefillSnapshot", () => {
 		expect(selectPrefillSnapshot([newer, older], undefined)).toBe(older);
 		expect(selectPrefillSnapshot([], undefined)).toBeUndefined();
 	});
+
+	test("excludes requests older than the turn, including a stale tracked id", () => {
+		const otherSession: PrefillSnapshot = { requestId: "other", processed: 100, total: 1000, speed: 100, eta: 9, elapsedSeconds: 120, percent: 10 };
+		expect(selectPrefillSnapshot([otherSession, newer], undefined, 14)).toBe(newer);
+		expect(selectPrefillSnapshot([otherSession, newer], "other", 14)).toBe(newer);
+		expect(selectPrefillSnapshot([otherSession], undefined, 14)).toBeUndefined();
+	});
+});
+
+describe("parseGeneratingSnapshots", () => {
+	const payload = {
+		active_models: {
+			models: [
+				{ id: "other", generating: [{ request_id: "other", generated_tokens: 10, tokens_per_second: 5, elapsed_seconds: 2 }] },
+				{
+					id: "glimmer",
+					generating: [
+						{ request_id: "live", elapsed_seconds: 2.146, generated_tokens: 58, tokens_per_second: 27.024, last_activity_age_seconds: 0.044, prompt_tokens: 137135, max_tokens: 32768 },
+						{ request_id: "bad", generated_tokens: -1, tokens_per_second: 10, elapsed_seconds: 1 },
+						{ request_id: "missing", generated_tokens: 3, elapsed_seconds: 1 },
+					],
+				},
+			],
+		},
+	};
+
+	test("extracts only the requested model and skips malformed entries", () => {
+		expect(parseGeneratingSnapshots(payload, "glimmer")).toEqual([{ requestId: "live", generatedTokens: 58, tokensPerSecond: 27.024, elapsedSeconds: 2.146 }]);
+		expect(parseGeneratingSnapshots(payload, "missing")).toEqual([]);
+		expect(parseGeneratingSnapshots(null, "glimmer")).toEqual([]);
+		expect(parseGeneratingSnapshots({ active_models: { models: [] } }, "glimmer")).toEqual([]);
+	});
+});
+
+describe("selectGeneratingSnapshot", () => {
+	const older = { requestId: "main", generatedTokens: 500, tokensPerSecond: 50, elapsedSeconds: 12 };
+	const newer = { requestId: "subagent", generatedTokens: 10, tokensPerSecond: 50, elapsedSeconds: 2 };
+
+	test("prefers the tracked request once locked, else the earliest started", () => {
+		expect(selectGeneratingSnapshot([newer, older], "main")).toBe(older);
+		expect(selectGeneratingSnapshot([newer, older], undefined)).toBe(older);
+		expect(selectGeneratingSnapshot([], undefined)).toBeUndefined();
+	});
+
+	test("excludes requests older than the turn, including a stale tracked id", () => {
+		const otherSession = { requestId: "other", generatedTokens: 9000, tokensPerSecond: 60, elapsedSeconds: 300 };
+		expect(selectGeneratingSnapshot([otherSession, newer], undefined, 14)).toBe(newer);
+		expect(selectGeneratingSnapshot([otherSession, newer], "other", 14)).toBe(newer);
+		expect(selectGeneratingSnapshot([otherSession], undefined, 14)).toBeUndefined();
+	});
 });
 
 describe("normalizeOmlxBaseUrl", () => {
@@ -150,18 +209,31 @@ describe("normalizeOmlxBaseUrl", () => {
 describe("formatting", () => {
 	test("liveStatsText includes rate and ETA only when the terminal is wide enough", () => {
 		const snapshot: PrefillSnapshot = { requestId: "live", processed: 24576, total: 31200, speed: 524, eta: 13, elapsedSeconds: 12, percent: 79 };
-		expect(liveStatsText(snapshot, 120)).toBe("24.6k / 31.2k tok · 12.0s · 524 tok/s · 13.0s left");
-		expect(liveStatsText(snapshot, 71)).toBe("24.6k / 31.2k tok · 12.0s · 524 tok/s");
-		expect(liveStatsText(snapshot, 40)).toBe("24.6k / 31.2k tok · 12.0s");
+		expect(liveStatsText(snapshot, 120)).toBe("24.6k / 31.2k tok · 12s · 524 tok/s · 13s left");
+		expect(liveStatsText(snapshot, 71)).toBe("24.6k / 31.2k tok · 12s · 524 tok/s");
+		expect(liveStatsText(snapshot, 40)).toBe("24.6k / 31.2k tok · 12s");
 	});
 
 	test("liveStatsText omits rate and ETA for cached jumps", () => {
 		const snapshot: PrefillSnapshot = { requestId: "jump", processed: 62752, total: 64690, speed: 0, eta: undefined, elapsedSeconds: 18.3, percent: 97 };
-		expect(liveStatsText(snapshot, 120)).toBe("62.8k / 64.7k tok · 18.3s");
+		expect(liveStatsText(snapshot, 120)).toBe("62.8k / 64.7k tok · 18s");
+	});
+
+	test("formatClockDuration matches the dashboard clock format", () => {
+		expect(formatClockDuration(850)).toBe("850ms");
+		expect(formatClockDuration(12_400)).toBe("12s");
+		expect(formatClockDuration(59_900)).toBe("59s");
+		expect(formatClockDuration(60_000)).toBe("1m 0s");
+		expect(formatClockDuration(212_000)).toBe("3m 32s");
+		expect(formatClockDuration(124_000)).toBe("2m 4s");
+		expect(formatClockDuration(-5)).toBe("0ms");
 	});
 
 	test("layoutDecodingRow and layoutDoneRow", () => {
 		expect(segmentsToText(layoutDecodingRow(426))).toBe("● first token 426ms · decoding…");
+		expect(segmentsToText(layoutDecodingRow(971, { generatedTokens: 527, tokensPerSecond: 54.4 }))).toBe("● first token 971ms · decoding… · 54 tok/s · 527 tok");
+		expect(segmentsToText(layoutDecodingRow(971, { generatedTokens: 3, tokensPerSecond: 0 }))).toBe("● first token 971ms · decoding… · 3 tok");
+		expect(segmentsToText(layoutDecodingRow(971, { generatedTokens: 0, tokensPerSecond: 0 }))).toBe("● first token 971ms · decoding…");
 		expect(segmentsToText(layoutDoneRow({ ttftMs: 10330, processed: 34, rate: 3.29, cacheRead: 30624 }))).toBe("✓ prefill 34 tok in 10.3s · 3 tok/s · 30,624 cached");
 		expect(segmentsToText(layoutDoneRow({ ttftMs: 68000, processed: 30658, rate: 450.85, cacheRead: 0 }))).toBe("✓ prefill 30,658 tok in 68.0s · 451 tok/s");
 		expect(formatRate(2967.2)).toBe("2,967 tok/s");

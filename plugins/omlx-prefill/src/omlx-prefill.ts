@@ -10,13 +10,17 @@ import manifest from "../package.json";
 import {
 	computePrefillRate,
 	isTrackedModel,
+	modelKey,
 	normalizeServerBaseUrl,
 	parseLoadingSnapshot,
 	parsePrefillSnapshots,
+	parseGeneratingSnapshots,
 	parseSplashLoading,
 	processedTokens,
 	selectPrefillSnapshot,
+	selectGeneratingSnapshot,
 	type DoneRowInput,
+	type GeneratingSnapshot,
 	type ModelIdentity,
 	type PrefillSnapshot,
 	type UsageBuckets,
@@ -37,6 +41,7 @@ interface TurnState {
 	apiBaseUrl: string;
 	trackedRequestId: string | undefined;
 	snapshot: PrefillSnapshot | undefined;
+	decode: GeneratingSnapshot | undefined;
 	loading: boolean;
 	loadingPercent: number | undefined;
 	loadingStartedMs: number | undefined;
@@ -89,6 +94,12 @@ export default function omlxPrefill(pi: ExtensionAPI): void {
 		return ctx.agent.kind === "main" && ctx.hasUI && ctx.mode === "tui";
 	}
 
+	/** OMP has no model-change event, so re-check at every turn boundary and poll. */
+	function stillCurrent(ctx: ExtensionContext, state: TurnState): boolean {
+		const model = ctx.models.current();
+		return isTrackedModel(model) && modelKey(model) === modelKey(state.model);
+	}
+
 	function clear(ctx: ExtensionContext): void {
 		stopTimer();
 		turn = undefined;
@@ -108,16 +119,34 @@ export default function omlxPrefill(pi: ExtensionAPI): void {
 	}
 
 	function refreshLive(ctx: ExtensionContext): void {
-		if (turn === undefined || turn.phase !== "prefill") return;
+		if (turn === undefined) return;
+		if (!stillCurrent(ctx, turn)) {
+			clear(ctx);
+			return;
+		}
 		lastCtx = ctx;
 		const current = turn;
+		if (current.phase === "decode") {
+			if (current.firstTokenMs === undefined) return;
+			const ttftMs = current.firstTokenMs - current.startMs;
+			show(ctx, () => decodingRow(ttftMs, current.decode));
+			return;
+		}
+		if (current.phase !== "prefill") return;
 		const elapsedMs = Date.now() - (current.loading ? current.loadingStartedMs ?? current.startMs : current.startMs);
 		show(ctx, (columns) => liveRow(current.snapshot, elapsedMs, columns, current.loading, current.loadingPercent));
 	}
 
 	async function pollActivity(ctx: ExtensionContext): Promise<void> {
-		if (turn === undefined || turn.phase !== "prefill" || turn.fetchInFlight || turn.serverUnavailable) return;
+		if (turn === undefined || turn.fetchInFlight || turn.serverUnavailable) return;
+		if (turn.phase !== "prefill" && turn.phase !== "decode") return;
+		if (turn.model.provider === "splash" && turn.phase === "decode") return;
+		if (!stillCurrent(ctx, turn)) {
+			clear(ctx);
+			return;
+		}
 		const current = turn;
+		const phaseAtStart = current.phase;
 		if (Date.now() - current.lastFetchMs < POLL_MS) return;
 		current.fetchInFlight = true;
 		current.lastFetchMs = Date.now();
@@ -147,7 +176,21 @@ export default function omlxPrefill(pi: ExtensionAPI): void {
 				return;
 			}
 			const payload: unknown = await response.json();
-			if (turn !== current || current.phase !== "prefill") return;
+			if (turn !== current || current.phase !== phaseAtStart) return;
+			if (!stillCurrent(ctx, current)) {
+				clear(ctx);
+				return;
+			}
+			if (current.model.provider === "omlx" && phaseAtStart === "decode") {
+				const maxElapsedSeconds = (Date.now() - current.startMs) / 1000 + 2;
+				const selected = selectGeneratingSnapshot(parseGeneratingSnapshots(payload, current.model.id), current.trackedRequestId, maxElapsedSeconds);
+				if (selected !== undefined) {
+					current.trackedRequestId = selected.requestId;
+					current.decode = selected;
+				}
+				refreshLive(ctx);
+				return;
+			}
 			if (current.model.provider === "omlx") {
 				const loading = parseLoadingSnapshot(payload, current.model.id);
 				current.loading = loading !== undefined;
@@ -156,7 +199,8 @@ export default function omlxPrefill(pi: ExtensionAPI): void {
 				if (loading !== undefined) current.snapshot = undefined;
 				else {
 					const snapshots = parsePrefillSnapshots(payload, current.model.id);
-					const selected = selectPrefillSnapshot(snapshots, current.trackedRequestId);
+					const maxElapsedSeconds = (Date.now() - current.startMs) / 1000 + 2;
+					const selected = selectPrefillSnapshot(snapshots, current.trackedRequestId, maxElapsedSeconds);
 					if (selected !== undefined) {
 						current.trackedRequestId = selected.requestId;
 						current.snapshot = selected;
@@ -205,6 +249,14 @@ export default function omlxPrefill(pi: ExtensionAPI): void {
 		if (eligible(ctx)) ctx.ui.setWidget(WIDGET_KEY, undefined);
 	});
 
+	pi.on("session_switch", (_event, ctx) => {
+		clear(ctx);
+	});
+
+	pi.on("session_clear", (_event, ctx) => {
+		clear(ctx);
+	});
+
 	pi.on("turn_start", async (_event, ctx) => {
 		const model = ctx.models.current();
 		if (!enabled || !eligible(ctx) || !isTrackedModel(model)) {
@@ -212,7 +264,7 @@ export default function omlxPrefill(pi: ExtensionAPI): void {
 			return;
 		}
 		tokenLoaded = false;
-		const apiBaseUrl = model.provider === "omlx" ? baseUrl : normalizeServerBaseUrl(model.baseUrl);
+		const apiBaseUrl = model.provider === "omlx" ? baseUrl : model.baseUrl === undefined ? undefined : normalizeServerBaseUrl(model.baseUrl);
 		if (apiBaseUrl === undefined) {
 			clear(ctx);
 			return;
@@ -226,6 +278,7 @@ export default function omlxPrefill(pi: ExtensionAPI): void {
 			apiBaseUrl,
 			trackedRequestId: undefined,
 			snapshot: undefined,
+			decode: undefined,
 			loading: false,
 			loadingPercent: undefined,
 			loadingStartedMs: undefined,
@@ -240,19 +293,32 @@ export default function omlxPrefill(pi: ExtensionAPI): void {
 		await pollActivity(ctx);
 	});
 
-	pi.on("message_update", (_event, ctx) => {
+	pi.on("message_update", async (_event, ctx) => {
 		if (turn === undefined || turn.phase !== "prefill" || !eligible(ctx)) return;
+		if (!stillCurrent(ctx, turn)) {
+			clear(ctx);
+			return;
+		}
 		const ttftMs = Date.now() - turn.startMs;
 		turn.firstTokenMs = Date.now();
 		turn.phase = "decode";
 		stopTimer();
 		show(ctx, () => decodingRow(ttftMs));
+		if (turn.model.provider === "omlx") {
+			startTimer();
+			turn.lastFetchMs = 0;
+			await pollActivity(ctx);
+		}
 	});
 
 	pi.on("turn_end", (event, ctx) => {
 		if (turn === undefined || turn.phase === "idle" || !eligible(ctx)) return;
-		const usage = usageOf(event.message);
+		if (!stillCurrent(ctx, turn)) {
+			clear(ctx);
+			return;
+		}
 		const doneTurn = turn;
+		const usage = usageOf(event.message);
 		turn = undefined;
 		stopTimer();
 		if (usage === undefined || doneTurn.firstTokenMs === undefined) {

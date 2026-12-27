@@ -33,6 +33,14 @@ export function formatDuration(ms: number): string {
 	return `${(ms / 1000).toFixed(1)}s`;
 }
 
+/** Dashboard clock format for prefill elapsed and ETA: whole seconds, `3m 32s` once past a minute. */
+export function formatClockDuration(ms: number): string {
+	if (ms < 1000) return `${Math.round(Math.max(0, ms))}ms`;
+	const totalSeconds = Math.floor(ms / 1000);
+	if (totalSeconds < 60) return `${totalSeconds}s`;
+	return `${Math.floor(totalSeconds / 60)}m ${totalSeconds % 60}s`;
+}
+
 export function formatTokens(n: number): string {
 	return Math.round(n).toLocaleString("en-US");
 }
@@ -127,6 +135,16 @@ export function parsePrefillSnapshots(payload: unknown, modelId: string): Prefil
 }
 
 /**
+ * A request for this turn cannot have run longer than the turn itself, since
+ * `turn_start` fires before the provider request is dispatched. Drop entries
+ * older than `maxElapsedSeconds` (plus caller slack for clock skew) so a
+ * concurrent session's request on the same model is never selected.
+ */
+function ageBounded<T extends { elapsedSeconds: number }>(entries: readonly T[], maxElapsedSeconds: number | undefined): readonly T[] {
+	return maxElapsedSeconds === undefined ? entries : entries.filter((entry) => entry.elapsedSeconds <= maxElapsedSeconds);
+}
+
+/**
  * Pick this turn's prefill entry. Stick to a tracked request once seen.
  * Before tracking, prefer the largest server-side elapsed time: the main
  * turn starts before any subagent it spawns, so the earliest request wins.
@@ -134,12 +152,62 @@ export function parsePrefillSnapshots(payload: unknown, modelId: string): Prefil
 export function selectPrefillSnapshot(
 	entries: readonly PrefillSnapshot[],
 	trackedRequestId: string | undefined,
+	maxElapsedSeconds?: number,
 ): PrefillSnapshot | undefined {
+	const candidates = ageBounded(entries, maxElapsedSeconds);
 	if (trackedRequestId !== undefined) {
-		const tracked = entries.find((entry) => entry.requestId === trackedRequestId);
+		const tracked = candidates.find((entry) => entry.requestId === trackedRequestId);
 		if (tracked !== undefined) return tracked;
 	}
-	return entries.reduce<PrefillSnapshot | undefined>(
+	return candidates.reduce<PrefillSnapshot | undefined>(
+		(best, entry) => (best === undefined || entry.elapsedSeconds > best.elapsedSeconds ? entry : best),
+		undefined,
+	);
+}
+
+/** One entry of `generating` from `GET /admin/api/activity` for a single model. */
+export interface GeneratingSnapshot {
+	requestId: string;
+	generatedTokens: number;
+	tokensPerSecond: number;
+	elapsedSeconds: number;
+}
+
+/** Extract decode progress for one model from an `/admin/api/activity` payload. */
+export function parseGeneratingSnapshots(payload: unknown, modelId: string): GeneratingSnapshot[] {
+	if (!isRecord(payload) || !isRecord(payload.active_models)) return [];
+	const models = payload.active_models.models;
+	if (!Array.isArray(models)) return [];
+	for (const model of models) {
+		if (!isRecord(model) || model.id !== modelId || !Array.isArray(model.generating)) continue;
+		const snapshots: GeneratingSnapshot[] = [];
+		for (const entry of model.generating) {
+			if (!isRecord(entry) || typeof entry.request_id !== "string" || entry.request_id.length === 0) continue;
+			const generatedTokens = finiteNumber(entry.generated_tokens);
+			const tokensPerSecond = finiteNumber(entry.tokens_per_second);
+			const elapsedSeconds = finiteNumber(entry.elapsed_seconds);
+			if (generatedTokens === undefined || generatedTokens < 0) continue;
+			if (tokensPerSecond === undefined || tokensPerSecond < 0) continue;
+			if (elapsedSeconds === undefined || elapsedSeconds < 0) continue;
+			snapshots.push({ requestId: entry.request_id, generatedTokens, tokensPerSecond, elapsedSeconds });
+		}
+		return snapshots;
+	}
+	return [];
+}
+
+/** Pick this turn's generating entry. Stick to a tracked request once seen. */
+export function selectGeneratingSnapshot(
+	entries: readonly GeneratingSnapshot[],
+	trackedRequestId: string | undefined,
+	maxElapsedSeconds?: number,
+): GeneratingSnapshot | undefined {
+	const candidates = ageBounded(entries, maxElapsedSeconds);
+	if (trackedRequestId !== undefined) {
+		const tracked = candidates.find((entry) => entry.requestId === trackedRequestId);
+		if (tracked !== undefined) return tracked;
+	}
+	return candidates.reduce<GeneratingSnapshot | undefined>(
 		(best, entry) => (best === undefined || entry.elapsedSeconds > best.elapsedSeconds ? entry : best),
 		undefined,
 	);
@@ -178,20 +246,27 @@ export function segmentsToText(segments: readonly RowSegment[]): string {
 export function liveStatsText(snapshot: PrefillSnapshot, columns: number): string {
 	const parts = [
 		`${formatShortTokens(snapshot.processed)} / ${formatShortTokens(snapshot.total)} tok`,
-		formatDuration(snapshot.elapsedSeconds * 1000),
+		formatClockDuration(snapshot.elapsedSeconds * 1000),
 	];
 	if (snapshot.speed > 0 && columns >= 60) parts.push(formatRate(snapshot.speed));
-	if (snapshot.eta !== undefined && snapshot.eta > 0 && columns >= 90) parts.push(`${formatDuration(snapshot.eta * 1000)} left`);
+	if (snapshot.eta !== undefined && snapshot.eta > 0 && columns >= 90) parts.push(`${formatClockDuration(snapshot.eta * 1000)} left`);
 	return parts.join(" · ");
 }
 
-export function layoutDecodingRow(ttftMs: number): RowSegment[] {
-	return [
+export function layoutDecodingRow(ttftMs: number, decode?: { generatedTokens: number; tokensPerSecond: number }): RowSegment[] {
+	const segments: RowSegment[] = [
 		{ text: "● ", tone: "accent" },
 		{ text: "first token ", tone: "muted" },
 		{ text: formatDuration(ttftMs), tone: "text" },
 		{ text: " · decoding…", tone: "muted" },
 	];
+	if (decode !== undefined && decode.tokensPerSecond > 0) {
+		segments.push({ text: " · ", tone: "dim" }, { text: formatRate(decode.tokensPerSecond), tone: "text" });
+	}
+	if (decode !== undefined && decode.generatedTokens > 0) {
+		segments.push({ text: " · ", tone: "dim" }, { text: `${formatTokens(decode.generatedTokens)} tok`, tone: "muted" });
+	}
+	return segments;
 }
 
 export interface DoneRowInput {
