@@ -122,9 +122,9 @@ function editorCard(prompt: string, statusRate: string | undefined): string {
 		parts.push(textElement(x, statusBaseline, statusRate, muted));
 		x += statusRate.length * CHAR_W + 24;
 	}
-	parts.push(textElement(x, statusBaseline, "⎇ feat/omlx-prefill-decode-rate", muted));
-	x += "⎇ feat/omlx-prefill-decode-rate".length * CHAR_W + 24;
-	parts.push(textElement(x, statusBaseline, "#89", muted));
+	parts.push(textElement(x, statusBaseline, "⎇ main *1", muted));
+	x += "⎇ main *1".length * CHAR_W + 24;
+	parts.push(textElement(x, statusBaseline, "2.5%/1M", muted));
 	const costX = WIDTH - PAD - 18 - "$0.00".length * CHAR_W - 64;
 	parts.push(textElement(costX, statusBaseline, "$0.00", muted));
 	parts.push(`<circle cx="${WIDTH - PAD - 18 - 18}" cy="${statusBaseline - 4}" r="16" fill="#3a3048"/><text x="${WIDTH - PAD - 18 - 23}" y="${statusBaseline}" fill="${theme.hex("text")}" font-family="${FONT}" font-size="${FONT_SIZE}">↩</text>`);
@@ -132,7 +132,7 @@ function editorCard(prompt: string, statusRate: string | undefined): string {
 }
 
 /** Breadcrumb status line and bare prompt line (plain terminal). */
-function terminalEditor(prompt: string, statusRate: string | undefined): string {
+function terminalEditor(prompt: string): string {
 	const top = 40;
 	const statusBaseline = top + 20;
 	const promptBaseline = top + 48;
@@ -207,10 +207,11 @@ function ternWidgetRow(node: JSXNode, baseline: number): string {
 			}
 		} else if (child.k === "text") {
 			if (Array.isArray(props.spans)) {
-				for (const span of props.spans as { t: string; s?: string }[]) {
-					out.push(textElement(x, y, span.t, toneColor(span.s)));
-					x += span.t.length * CHAR_W;
-				}
+				const tspans = (props.spans as { t: string; s?: string }[])
+					.map((span) => `<tspan fill="${toneColor(span.s)}">${escapeXml(span.t)}</tspan>`)
+					.join("");
+				out.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-family="${FONT}" font-size="${FONT_SIZE}" xml:space="preserve">${tspans}</text>`);
+				x += (props.spans as { t: string }[]).reduce((total, span) => total + span.t.length, 0) * CHAR_W;
 			} else if (typeof props.text === "string") {
 				out.push(textElement(x, y, props.text, toneColor(props.tone)));
 				x += props.text.length * CHAR_W;
@@ -242,7 +243,7 @@ for (const fixture of fixtures) {
 			`<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}" viewBox="0 0 ${WIDTH} ${height}">`,
 			`<rect width="100%" height="100%" rx="8" fill="${BG}"/>`,
 			...(host === "tern" ? [contextLine()] : []),
-			host === "tern" ? editorCard(fixture.prompt, fixture.statusRate) : terminalEditor(fixture.prompt, fixture.statusRate),
+			host === "tern" ? editorCard(fixture.prompt, fixture.statusRate) : terminalEditor(fixture.prompt),
 			widget,
 			`</svg>`,
 		].join("\n");

@@ -31,7 +31,7 @@ const WIDGET_KEY = "omlx-prefill";
 const TICK_MS = 200;
 const POLL_MS = 500;
 
-type Phase = "idle" | "prefill" | "decode";
+type Phase = "prefill" | "decode";
 
 interface TurnState {
 	startMs: number;
@@ -50,6 +50,7 @@ interface TurnState {
 	serverUnavailable: boolean;
 	authResolved: boolean;
 	authHeaders: Record<string, string> | undefined;
+	lastDecodeRenderKey: string | undefined;
 }
 
 function usageOf(message: unknown): UsageBuckets | undefined {
@@ -128,6 +129,10 @@ export default function omlxPrefill(pi: ExtensionAPI): void {
 		const current = turn;
 		if (current.phase === "decode") {
 			if (current.firstTokenMs === undefined) return;
+			// Decode stats only change on 500ms polls; avoid re-rendering at tick rate.
+			const decodeKey = current.decode === undefined ? undefined : `${current.decode.requestId}:${current.decode.generatedTokens}:${current.decode.tokensPerSecond}`;
+			if (decodeKey === current.lastDecodeRenderKey) return;
+			current.lastDecodeRenderKey = decodeKey;
 			const ttftMs = current.firstTokenMs - current.startMs;
 			show(ctx, () => decodingRow(ttftMs, current.decode));
 			return;
@@ -155,20 +160,21 @@ export default function omlxPrefill(pi: ExtensionAPI): void {
 			if (current.model.provider === "omlx") {
 				const authToken = ensureToken();
 				if (authToken !== undefined) headers.Authorization = `Bearer ${authToken}`;
-			} else {
-				if (!current.authResolved) {
-					current.authResolved = true;
-					const model = ctx.models.current();
-					if (model !== undefined) {
-						const auth = await ctx.modelRegistry.getApiKeyAndHeaders(model);
-						if (auth.ok) {
-							current.authHeaders = auth.headers === undefined ? {} : { ...auth.headers };
-							if (auth.apiKey !== undefined && auth.apiKey !== "N/A" && current.authHeaders.Authorization === undefined) current.authHeaders.Authorization = `Bearer ${auth.apiKey}`;
-						}
+		} else {
+			if (!current.authResolved) {
+				const model = ctx.models.current();
+				if (model !== undefined) {
+					const auth = await ctx.modelRegistry.getApiKeyAndHeaders(model);
+					if (turn !== current) return;
+					if (auth.ok) {
+						current.authHeaders = auth.headers === undefined ? {} : { ...auth.headers };
+						if (auth.apiKey !== undefined && auth.apiKey !== "N/A" && current.authHeaders.Authorization === undefined) current.authHeaders.Authorization = `Bearer ${auth.apiKey}`;
+						current.authResolved = true;
 					}
 				}
-				if (current.authHeaders !== undefined) Object.assign(headers, current.authHeaders);
 			}
+			if (current.authHeaders !== undefined) Object.assign(headers, current.authHeaders);
+		}
 			const path = current.model.provider === "omlx" ? "/admin/api/activity" : "/status";
 			const response = await fetch(`${current.apiBaseUrl}${path}`, { headers, signal: AbortSignal.timeout(2000) });
 			if (!response.ok) {
@@ -182,7 +188,10 @@ export default function omlxPrefill(pi: ExtensionAPI): void {
 				return;
 			}
 			if (current.model.provider === "omlx" && phaseAtStart === "decode") {
-				const maxElapsedSeconds = (Date.now() - current.startMs) / 1000 + 2;
+				// `generating[].elapsed_seconds` counts decode time only, so bound
+				// against the first token rather than the turn start.
+				const decodeStartedMs = current.firstTokenMs ?? current.startMs;
+				const maxElapsedSeconds = (Date.now() - decodeStartedMs) / 1000 + 2;
 				const selected = selectGeneratingSnapshot(parseGeneratingSnapshots(payload, current.model.id), current.trackedRequestId, maxElapsedSeconds);
 				if (selected !== undefined) {
 					current.trackedRequestId = selected.requestId;
@@ -238,7 +247,8 @@ export default function omlxPrefill(pi: ExtensionAPI): void {
 		clear(ctx);
 		const stored = await getPluginSettings("omlx-prefill", ctx.cwd);
 		if (typeof stored["enabled"] === "boolean") enabled = stored["enabled"];
-		if (typeof stored["baseUrl"] === "string") baseUrl = normalizeServerBaseUrl(stored["baseUrl"]);
+		const storedBaseUrl = typeof stored["baseUrl"] === "string" ? normalizeServerBaseUrl(stored["baseUrl"]) : undefined;
+		if (storedBaseUrl !== undefined) baseUrl = storedBaseUrl;
 		if (typeof stored["tokenFile"] === "string" && stored["tokenFile"].trim().length > 0) tokenFile = stored["tokenFile"];
 		if (!enabled) clear(ctx);
 	});
@@ -287,32 +297,36 @@ export default function omlxPrefill(pi: ExtensionAPI): void {
 			serverUnavailable: false,
 			authResolved: model.provider === "omlx",
 			authHeaders: undefined,
+			lastDecodeRenderKey: undefined,
 		};
 		refreshLive(ctx);
 		startTimer();
 		await pollActivity(ctx);
 	});
 
-	pi.on("message_update", async (_event, ctx) => {
+	pi.on("message_update", async (event, ctx) => {
 		if (turn === undefined || turn.phase !== "prefill" || !eligible(ctx)) return;
+		// A retry re-emits `start` before any token arrives; do not lock TTFT on it.
+		if (event.assistantMessageEvent?.type === "start") return;
 		if (!stillCurrent(ctx, turn)) {
 			clear(ctx);
 			return;
 		}
-		const ttftMs = Date.now() - turn.startMs;
-		turn.firstTokenMs = Date.now();
-		turn.phase = "decode";
+		const current = turn;
+		const now = Date.now();
+		current.firstTokenMs = now;
+		current.phase = "decode";
 		stopTimer();
-		show(ctx, () => decodingRow(ttftMs));
-		if (turn.model.provider === "omlx") {
+		show(ctx, () => decodingRow(now - current.startMs));
+		if (current.model.provider === "omlx") {
 			startTimer();
-			turn.lastFetchMs = 0;
+			current.lastFetchMs = 0;
+			current.lastDecodeRenderKey = undefined;
 			await pollActivity(ctx);
 		}
 	});
-
 	pi.on("turn_end", (event, ctx) => {
-		if (turn === undefined || turn.phase === "idle" || !eligible(ctx)) return;
+		if (turn === undefined || !eligible(ctx)) return;
 		if (!stillCurrent(ctx, turn)) {
 			clear(ctx);
 			return;

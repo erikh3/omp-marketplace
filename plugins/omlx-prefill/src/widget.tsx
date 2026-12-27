@@ -31,7 +31,7 @@ export function liveRow(snapshot: PrefillSnapshot | undefined, elapsedMs: number
 		if (loading && loadingPercent !== undefined) {
 			return (
 				<row key="row" gap="sm" align="center">
-					<text key="label" text="● loading" tone="accent" />
+					<text key="label" spans={[{ t: "● loading", s: "accent" }]} />
 					<meter key="meter" value={loadingPercent / 100} style="bar" size="md" tone="accent" label={`~${loadingPercent}%`} />
 					<text key="elapsed" text={formatClockDuration(elapsedMs)} />
 				</row>
@@ -45,7 +45,7 @@ export function liveRow(snapshot: PrefillSnapshot | undefined, elapsedMs: number
 	}
 	return (
 		<row key="row" gap="sm" align="center">
-			<text key="label" text="● prefill" tone="accent" />
+			<text key="label" spans={[{ t: "● prefill", s: "accent" }]} />
 			<meter key="meter" value={snapshot.percent / 100} style="bar" size="md" tone="accent" label={`${snapshot.percent}%`} />
 			<text key="stats" text={() => liveStatsText(snapshot, columns())} />
 		</row>

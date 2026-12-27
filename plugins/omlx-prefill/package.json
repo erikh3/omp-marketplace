@@ -1,5 +1,6 @@
 {
 	"name": "omlx-prefill",
+	"private": true,
 	"version": "0.6.0",
 	"description": "Shows model loading elapsed time, live prefill progress, and oMLX decode rate for omlx and direct splash models.",
 	"omp": {
@@ -10,7 +11,7 @@
 			"enabled": {
 				"type": "boolean",
 				"default": true,
-				"description": "Show local model loading and oMLX prefill progress below the editor."
+				"description": "Show local model loading, oMLX prefill progress, and oMLX decode rate below the editor."
 			},
 			"baseUrl": {
 				"type": "string",

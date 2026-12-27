@@ -29,13 +29,14 @@ export function computePrefillRate(processed: number, ttftMs: number): number | 
 }
 
 export function formatDuration(ms: number): string {
-	if (ms < 1000) return `${Math.round(ms)}ms`;
+	if (Math.round(ms) < 1000) return `${Math.round(ms)}ms`;
 	return `${(ms / 1000).toFixed(1)}s`;
 }
 
 /** Dashboard clock format for prefill elapsed and ETA: whole seconds, `3m 32s` once past a minute. */
 export function formatClockDuration(ms: number): string {
-	if (ms < 1000) return `${Math.round(Math.max(0, ms))}ms`;
+	if (Math.round(Math.max(0, ms)) < 1000) return `${Math.round(Math.max(0, ms))}ms`;
+	if (ms < 1000) return "1s";
 	const totalSeconds = Math.floor(ms / 1000);
 	if (totalSeconds < 60) return `${totalSeconds}s`;
 	return `${Math.floor(totalSeconds / 60)}m ${totalSeconds % 60}s`;
@@ -156,8 +157,9 @@ export function selectPrefillSnapshot(
 ): PrefillSnapshot | undefined {
 	const candidates = ageBounded(entries, maxElapsedSeconds);
 	if (trackedRequestId !== undefined) {
-		const tracked = candidates.find((entry) => entry.requestId === trackedRequestId);
-		if (tracked !== undefined) return tracked;
+		// Once locked, stick strictly: a missing tracked request means its
+		// phase just ended, not that another session's request took over.
+		return candidates.find((entry) => entry.requestId === trackedRequestId);
 	}
 	return candidates.reduce<PrefillSnapshot | undefined>(
 		(best, entry) => (best === undefined || entry.elapsedSeconds > best.elapsedSeconds ? entry : best),
@@ -204,8 +206,7 @@ export function selectGeneratingSnapshot(
 ): GeneratingSnapshot | undefined {
 	const candidates = ageBounded(entries, maxElapsedSeconds);
 	if (trackedRequestId !== undefined) {
-		const tracked = candidates.find((entry) => entry.requestId === trackedRequestId);
-		if (tracked !== undefined) return tracked;
+		return candidates.find((entry) => entry.requestId === trackedRequestId);
 	}
 	return candidates.reduce<GeneratingSnapshot | undefined>(
 		(best, entry) => (best === undefined || entry.elapsedSeconds > best.elapsedSeconds ? entry : best),

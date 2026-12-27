@@ -130,9 +130,9 @@ describe("selectPrefillSnapshot", () => {
 	const older: PrefillSnapshot = { requestId: "main", processed: 100, total: 1000, speed: 100, eta: 9, elapsedSeconds: 12, percent: 10 };
 	const newer: PrefillSnapshot = { requestId: "subagent", processed: 100, total: 1000, speed: 100, eta: 9, elapsedSeconds: 2, percent: 10 };
 
-	test("prefers the tracked request once locked", () => {
+	test("prefers the tracked request once locked and sticks to it when absent", () => {
 		expect(selectPrefillSnapshot([newer, older], "main")).toBe(older);
-		expect(selectPrefillSnapshot([older], "gone")).toBe(older);
+		expect(selectPrefillSnapshot([older], "gone")).toBeUndefined();
 	});
 
 
@@ -144,7 +144,7 @@ describe("selectPrefillSnapshot", () => {
 	test("excludes requests older than the turn, including a stale tracked id", () => {
 		const otherSession: PrefillSnapshot = { requestId: "other", processed: 100, total: 1000, speed: 100, eta: 9, elapsedSeconds: 120, percent: 10 };
 		expect(selectPrefillSnapshot([otherSession, newer], undefined, 14)).toBe(newer);
-		expect(selectPrefillSnapshot([otherSession, newer], "other", 14)).toBe(newer);
+		expect(selectPrefillSnapshot([otherSession, newer], "other", 14)).toBeUndefined();
 		expect(selectPrefillSnapshot([otherSession], undefined, 14)).toBeUndefined();
 	});
 });
@@ -187,7 +187,7 @@ describe("selectGeneratingSnapshot", () => {
 	test("excludes requests older than the turn, including a stale tracked id", () => {
 		const otherSession = { requestId: "other", generatedTokens: 9000, tokensPerSecond: 60, elapsedSeconds: 300 };
 		expect(selectGeneratingSnapshot([otherSession, newer], undefined, 14)).toBe(newer);
-		expect(selectGeneratingSnapshot([otherSession, newer], "other", 14)).toBe(newer);
+		expect(selectGeneratingSnapshot([otherSession, newer], "other", 14)).toBeUndefined();
 		expect(selectGeneratingSnapshot([otherSession], undefined, 14)).toBeUndefined();
 	});
 });
@@ -220,7 +220,7 @@ describe("formatting", () => {
 	});
 
 	test("formatClockDuration matches the dashboard clock format", () => {
-		expect(formatClockDuration(850)).toBe("850ms");
+		expect(formatClockDuration(999.6)).toBe("1s");
 		expect(formatClockDuration(12_400)).toBe("12s");
 		expect(formatClockDuration(59_900)).toBe("59s");
 		expect(formatClockDuration(60_000)).toBe("1m 0s");

@@ -1,4 +1,4 @@
-import { describe, expect, mock, test } from "bun:test";
+import { afterEach, describe, expect, mock, test } from "bun:test";
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
 import type { UiNode } from "@oh-my-pi/pi-tui";
 
@@ -62,8 +62,16 @@ function makeWorld(initialModel: ModelStub | undefined): { handlers: Map<string,
 		},
 	};
 	omlxPrefill(pi);
-	return { handlers, calls, ctx, setModel: (model) => { currentModel = model; } };
+	const world = { handlers, calls, ctx, setModel: (model: ModelStub | undefined) => { currentModel = model; } };
+	lastWorld = world;
+	return world;
 }
+
+let lastWorld: { handlers: Map<string, (event: unknown, ctx: ContextStub) => unknown>; ctx: ContextStub } | undefined;
+afterEach(() => {
+	lastWorld?.handlers.get("session_shutdown")?.({}, lastWorld.ctx);
+	lastWorld = undefined;
+});
 
 function stubFetch(handler: (input: unknown, init?: RequestInit) => Promise<unknown>): () => void {
 	const originalFetch = globalThis.fetch;
@@ -218,31 +226,41 @@ describe("omlx-prefill extension", () => {
 			}
 		});
 
-		test("a switch during decoding suppresses the retrospective row", () => {
-			const { handlers, calls, ctx, setModel } = makeWorld(omlxModel);
-			handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
-			handlers.get("message_update")?.({ assistantMessageEvent: { type: "thinking_start" } }, ctx);
-			setModel(haiModel);
-			handlers.get("turn_end")?.(
-				{ turnIndex: 0, message: { role: "assistant", usage: { input: 34, output: 3, cacheRead: 30624, cacheWrite: 0 } } },
-				ctx,
-			);
-			expect(calls.at(-1)?.content).toBeUndefined();
+		test("a switch during decoding suppresses the retrospective row", async () => {
+			const restore = stubFetch(async () => emptyActivity());
+			try {
+				const { handlers, calls, ctx, setModel } = makeWorld(omlxModel);
+				await handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
+				await handlers.get("message_update")?.({ assistantMessageEvent: { type: "thinking_start" } }, ctx);
+				setModel(haiModel);
+				handlers.get("turn_end")?.(
+					{ turnIndex: 0, message: { role: "assistant", usage: { input: 34, output: 3, cacheRead: 30624, cacheWrite: 0 } } },
+					ctx,
+				);
+				expect(calls.at(-1)?.content).toBeUndefined();
+			} finally {
+				restore();
+			}
 		});
 
-		test("session_switch and session_clear clear a retained retrospective row", () => {
-			const { handlers, calls, ctx } = makeWorld(omlxModel);
-			handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
-			handlers.get("message_update")?.({ assistantMessageEvent: { type: "thinking_start" } }, ctx);
-			handlers.get("turn_end")?.(
-				{ turnIndex: 0, message: { role: "assistant", usage: { input: 34, output: 3, cacheRead: 30624, cacheWrite: 0 } } },
-				ctx,
-			);
-			expect(childTextOf(renderLastCall(calls) as UiNode)).toContain("✓ prefill");
-			handlers.get("session_switch")?.({}, ctx);
-			expect(calls.at(-1)?.content).toBeUndefined();
-			handlers.get("session_clear")?.({}, ctx);
-			expect(calls.at(-1)?.content).toBeUndefined();
+		test("session_switch and session_clear clear a retained retrospective row", async () => {
+			const restore = stubFetch(async () => emptyActivity());
+			try {
+				const { handlers, calls, ctx } = makeWorld(omlxModel);
+				await handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
+				await handlers.get("message_update")?.({ assistantMessageEvent: { type: "thinking_start" } }, ctx);
+				handlers.get("turn_end")?.(
+					{ turnIndex: 0, message: { role: "assistant", usage: { input: 34, output: 3, cacheRead: 30624, cacheWrite: 0 } } },
+					ctx,
+				);
+				expect(childTextOf(renderLastCall(calls) as UiNode)).toContain("✓ prefill");
+				handlers.get("session_switch")?.({}, ctx);
+				expect(calls.at(-1)?.content).toBeUndefined();
+				handlers.get("session_clear")?.({}, ctx);
+				expect(calls.at(-1)?.content).toBeUndefined();
+			} finally {
+				restore();
+			}
 		});
 
 		test("clears the row when no model is current or a splash model has no base URL", async () => {
@@ -275,18 +293,38 @@ describe("omlx-prefill extension", () => {
 			globalThis.fetch = originalFetch;
 		}
 	});
-	test("first message_update switches to decoding, turn_end shows retrospective rate", () => {
-		const { handlers, calls, ctx } = makeWorld({ id: "Muse-Glimmer-1.5-30B-INT4-Q4_K", provider: "omlx" });
-		handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
-		handlers.get("message_update")?.({ assistantMessageEvent: { type: "thinking_start" } }, ctx);
-		expect(childTextOf(renderLastCall(calls) as UiNode)).toContain("first token");
-		handlers.get("turn_end")?.(
-			{ turnIndex: 0, message: { role: "assistant", usage: { input: 34, output: 3, cacheRead: 30624, cacheWrite: 0 } } },
-			ctx,
-		);
-		const row = childTextOf(renderLastCall(calls) as UiNode);
-		expect(row).toContain("✓ prefill 34 tok in");
-		expect(row).toContain("30,624 cached");
+	test("first message_update switches to decoding, turn_end shows retrospective rate", async () => {
+		const restore = stubFetch(async () => emptyActivity());
+		try {
+			const { handlers, calls, ctx } = makeWorld({ id: "Muse-Glimmer-1.5-30B-INT4-Q4_K", provider: "omlx" });
+			await handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
+			await handlers.get("message_update")?.({ assistantMessageEvent: { type: "thinking_start" } }, ctx);
+			expect(childTextOf(renderLastCall(calls) as UiNode)).toContain("first token");
+			handlers.get("turn_end")?.(
+				{ turnIndex: 0, message: { role: "assistant", usage: { input: 34, output: 3, cacheRead: 30624, cacheWrite: 0 } } },
+				ctx,
+			);
+			const row = childTextOf(renderLastCall(calls) as UiNode);
+			expect(row).toContain("✓ prefill 34 tok in");
+			expect(row).toContain("30,624 cached");
+		} finally {
+			restore();
+		}
+	});
+
+	test("a retry start event does not switch to decoding", async () => {
+		const restore = stubFetch(async () => emptyActivity());
+		try {
+			const { handlers, calls, ctx } = makeWorld({ id: "glimmer", provider: "omlx" });
+			await handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
+			await handlers.get("message_update")?.({ assistantMessageEvent: { type: "start" } }, ctx);
+			expect(childTextOf(renderLastCall(calls) as UiNode)).toContain("● prefill");
+			await handlers.get("message_update")?.({ assistantMessageEvent: { type: "thinking_start" } }, ctx);
+			expect(childTextOf(renderLastCall(calls) as UiNode)).toContain("first token");
+			handlers.get("turn_end")?.({ turnIndex: 0, message: { role: "user", content: [] } }, ctx);
+		} finally {
+			restore();
+		}
 	});
 
 	test("shows server-reported decode rate after the first token", async () => {
@@ -353,10 +391,15 @@ describe("omlx-prefill extension", () => {
 		}
 	});
 
-	test("clears the row for unrelated providers", () => {
-		const { handlers, calls, ctx } = makeWorld({ id: "gpt-6.1-terra", provider: "hai-openai" });
-		handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
-		expect(calls.at(-1)?.content).toBeUndefined();
+	test("clears the row for unrelated providers", async () => {
+		const restore = stubFetch(async () => emptyActivity());
+		try {
+			const { handlers, calls, ctx } = makeWorld({ id: "gpt-6.1-terra", provider: "hai-openai" });
+			await handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
+			expect(calls.at(-1)?.content).toBeUndefined();
+		} finally {
+			restore();
+		}
 	});
 
 
@@ -376,7 +419,7 @@ describe("omlx-prefill extension", () => {
 			expect((meter?.props() as { label?: string }).label).toBe("~62%");
 			expect(allTextOf(loading)).toContain("12s");
 			expect(requests.at(-1)).toContain("/admin/api/activity");
-			handlers.get("message_update")?.({ assistantMessageEvent: { type: "thinking_start" } }, ctx);
+			await handlers.get("message_update")?.({ assistantMessageEvent: { type: "thinking_start" } }, ctx);
 			expect(allTextOf(renderLastCall(calls) as UiNode)).toContain("first token");
 			handlers.get("turn_end")?.({ turnIndex: 0, message: { role: "user", content: [] } }, ctx);
 		} finally {

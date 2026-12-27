@@ -142,7 +142,7 @@
     ,
     {
       "name": "omlx-prefill",
-      "description": "Shows estimated model-loading progress when oMLX reports a load-time estimate, plus live prompt-processing progress.",
+      "description": "Shows model loading elapsed time, live prefill progress, and oMLX decode rate for omlx and direct splash models.",
       "source": "./omlx-prefill",
       "category": "productivity",
       "homepage": "https://github.com/erikh3/omp-marketplace/tree/main/plugins/omlx-prefill"

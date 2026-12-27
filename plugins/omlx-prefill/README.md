@@ -7,14 +7,14 @@ Shows prompt processing progress for `omlx/*` and direct `splash/*` models in a 
 Before the first streamed token, the row polls the model server every 500 ms. While oMLX reports `is_loading`, it shows loading elapsed time and, when the server has enough prior load measurements, an approximate progress meter:
 
 ```text
-● loading ▰▰▰▰▰░░░░░░░░░░░░ ~41% · 12.4s
+● loading ▰▰▰▰▰░░░░░░░░░░░░ ~41% 12s
 ```
 
 The estimate divides elapsed loading time by the server's estimated total. oMLX omits its total estimate until at least two models have loaded successfully on that server. The meter caps at 99% while loading. It does not measure bytes loaded. Direct Splash `/status` only reports whether weights are restoring, so Splash shows elapsed time without a percentage.
 When the model is not loading, oMLX prefill activity appears with its server-reported progress:
 
 ```text
-● prefill ███████████████▊░░░░ 79% · 24.6k / 31.2k tok · 12s · 524 tok/s · 13s left
+● prefill ███████████████▊░░░░ 79% 24.6k / 31.2k tok · 12s · 524 tok/s · 13s left
 ```
 
 The percentage, processed and total tokens, rate, and ETA come from oMLX `prefilling` entries, which advance in 2048-token chunks. If no loading or prefill activity appears, the row falls back to elapsed prefill time only.
@@ -59,6 +59,10 @@ bar.
 
 ![Loading row in a plain terminal](screenshots/terminal-loading.png)
 
+![Decoding row in a plain terminal](screenshots/terminal-decoding.png)
+
+![Decoding row in Tern](screenshots/tern-decoding.png)
+
 ![Done row in Tern](screenshots/tern-done.png)
 
 Regenerate with `bun run screenshots` from this directory. See `AGENTS.md`
@@ -85,4 +89,4 @@ omp plugin link ./plugins/omlx-prefill
 
 ## Verification
 
-Unit tests cover provider selection, provider and model switching (including mid-turn switches and `session_switch`/`session_clear`), oMLX loading and prefill parsing, Splash restoration status, and row rendering, including stubbed API polls through the extension handlers. A live capture against oMLX 0.8.9 confirmed the `prefilling` shape: `processed` advances in 2048-token steps, `speed` is processed over elapsed, and `eta` is the remaining time at that speed. A live unload and reload probe confirmed `is_loading` and `loading_elapsed_seconds` for an oMLX model served by its Splash engine.
+Unit tests cover provider selection, provider and model switching (including mid-turn switches and `session_switch`/`session_clear`), oMLX loading and prefill parsing, `generating` decode-rate parsing and the first-token switch (including the retry `start` guard), Splash restoration status, and row rendering, including stubbed API polls through the extension handlers. A live capture against oMLX 0.8.9 confirmed the `prefilling` shape: `processed` advances in 2048-token steps, `speed` is processed over elapsed, and `eta` is the remaining time at that speed. A live capture during a generation confirmed the `generating` shape: `generated_tokens`, `tokens_per_second`, and decode-only `elapsed_seconds`. A live unload and reload probe confirmed `is_loading` and `loading_elapsed_seconds` for an oMLX model served by its Splash engine.

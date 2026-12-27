@@ -14,15 +14,15 @@
 <path d="M 16 72 L 22 72 L 22 86" fill="none" stroke="#4ade80" stroke-width="2"/>
 <text x="34.0" y="88.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">Fix the flaky test in test/index.test.ts and re-run the suite.</text>
 <text x="630.2" y="88.0" fill="#c084fc" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">▏</text>
-<text x="16.0" y="122.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">●</text>
-<text x="25.6" y="122.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15"> </text>
-<text x="35.2" y="122.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">l</text>
-<text x="44.8" y="122.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">o</text>
-<text x="54.4" y="122.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">a</text>
-<text x="64.0" y="122.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">d</text>
-<text x="73.6" y="122.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">i</text>
-<text x="83.2" y="122.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">n</text>
-<text x="92.8" y="122.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">g</text>
+<text x="16.0" y="122.0" fill="#febc38" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">●</text>
+<text x="25.6" y="122.0" fill="#febc38" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15"> </text>
+<text x="35.2" y="122.0" fill="#febc38" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">l</text>
+<text x="44.8" y="122.0" fill="#febc38" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">o</text>
+<text x="54.4" y="122.0" fill="#febc38" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">a</text>
+<text x="64.0" y="122.0" fill="#febc38" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">d</text>
+<text x="73.6" y="122.0" fill="#febc38" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">i</text>
+<text x="83.2" y="122.0" fill="#febc38" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">n</text>
+<text x="92.8" y="122.0" fill="#febc38" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">g</text>
 <text x="102.4" y="122.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15"> </text>
 <text x="112.0" y="122.0" fill="#febc38" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">█</text>
 <text x="121.6" y="122.0" fill="#febc38" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">█</text>
