@@ -4,7 +4,7 @@ import type { JSXNode } from "@oh-my-pi/pi-tui";
 import type { TspSpan } from "@oh-my-pi/pi-wire";
 
 import {
-	formatDuration,
+	formatClockDuration,
 	layoutDecodingRow,
 	layoutDoneRow,
 	liveStatsText,
@@ -31,29 +31,29 @@ export function liveRow(snapshot: PrefillSnapshot | undefined, elapsedMs: number
 		if (loading && loadingPercent !== undefined) {
 			return (
 				<row key="row" gap="sm" align="center">
-					<text key="label" text="● loading" tone="accent" />
+					<text key="label" spans={[{ t: "● loading", s: "accent" }]} />
 					<meter key="meter" value={loadingPercent / 100} style="bar" size="md" tone="accent" label={`~${loadingPercent}%`} />
-					<text key="elapsed" text={formatDuration(elapsedMs)} />
+					<text key="elapsed" text={formatClockDuration(elapsedMs)} />
 				</row>
 			);
 		}
 		return spanRow([
 			{ text: "● ", tone: "accent" },
 			{ text: loading ? "loading " : "prefill ", tone: "muted" },
-			{ text: formatDuration(elapsedMs), tone: "text" },
+			{ text: formatClockDuration(elapsedMs), tone: "text" },
 		]);
 	}
 	return (
 		<row key="row" gap="sm" align="center">
-			<text key="label" text="● prefill" tone="accent" />
+			<text key="label" spans={[{ t: "● prefill", s: "accent" }]} />
 			<meter key="meter" value={snapshot.percent / 100} style="bar" size="md" tone="accent" label={`${snapshot.percent}%`} />
 			<text key="stats" text={() => liveStatsText(snapshot, columns())} />
 		</row>
 	);
 }
 
-export function decodingRow(ttftMs: number): JSXNode {
-	return spanRow(layoutDecodingRow(ttftMs));
+export function decodingRow(ttftMs: number, decode?: { generatedTokens: number; tokensPerSecond: number }): JSXNode {
+	return spanRow(layoutDecodingRow(ttftMs, decode));
 }
 
 export function doneRow(input: DoneRowInput): JSXNode {

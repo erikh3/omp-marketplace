@@ -1,8 +1,8 @@
 {
 	"name": "omlx-prefill",
-	"version": "0.4.1",
-	"description": "Shows model loading elapsed time and live prefill progress for omlx and direct splash models.",
 	"private": true,
+	"version": "0.6.0",
+	"description": "Shows model loading elapsed time, live prefill progress, and oMLX decode rate for omlx and direct splash models.",
 	"omp": {
 		"extensions": [
 			"./src/omlx-prefill.ts"
@@ -11,7 +11,7 @@
 			"enabled": {
 				"type": "boolean",
 				"default": true,
-				"description": "Show local model loading and oMLX prefill progress below the editor."
+				"description": "Show local model loading, oMLX prefill progress, and oMLX decode rate below the editor."
 			},
 			"baseUrl": {
 				"type": "string",
@@ -27,7 +27,8 @@
 	},
 	"scripts": {
 		"test": "bun test --isolate",
-		"typecheck": "tsc --noEmit"
+		"typecheck": "tsc --noEmit",
+		"screenshots": "bun scripts/generate-screenshots.ts"
 	},
 	"devDependencies": {
 		"@oh-my-pi/pi-coding-agent": "^19.8.6",
