@@ -141,11 +141,11 @@
     }
     ,
     {
-      "name": "omlx-prefill",
+      "name": "local-inference-status",
       "description": "Shows model loading elapsed time, live prefill progress, and oMLX decode rate for omlx and direct splash models.",
-      "source": "./omlx-prefill",
+      "source": "./local-inference-status",
       "category": "productivity",
-      "homepage": "https://github.com/erikh3/omp-marketplace/tree/main/plugins/omlx-prefill"
+      "homepage": "https://github.com/erikh3/omp-marketplace/tree/main/plugins/local-inference-status"
     }
   ]
 }

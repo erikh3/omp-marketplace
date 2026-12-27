@@ -1,6 +1,6 @@
-# omlx-prefill
+# local-inference-status
 
-Extension entry: `src/omlx-prefill.ts` (named after the plugin, never `src/index.ts`).
+Extension entry: `src/local-inference-status.ts` (named after the plugin, never `src/index.ts`).
 Row rendering lives in `src/widget.tsx`, parsing and layout helpers in `src/core.ts`.
 
 ## Invariants
@@ -37,7 +37,7 @@ bun run screenshots
 Verify runtime behavior by linking and restarting OMP:
 
 ```bash
-omp plugin link ./plugins/omlx-prefill
+omp plugin link ./plugins/local-inference-status
 ```
 
 Bump `package.json#version` whenever installed content changes.

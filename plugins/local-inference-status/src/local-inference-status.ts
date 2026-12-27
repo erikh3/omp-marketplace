@@ -27,7 +27,7 @@ import {
 } from "./core.ts";
 import { decodingRow, doneRow, liveRow } from "./widget.tsx";
 
-const WIDGET_KEY = "omlx-prefill";
+const WIDGET_KEY = "local-inference-status";
 const TICK_MS = 200;
 const POLL_MS = 500;
 
@@ -69,7 +69,7 @@ function expandHome(path: string): string {
 	return path;
 }
 
-export default function omlxPrefill(pi: ExtensionAPI): void {
+export default function localInferenceStatus(pi: ExtensionAPI): void {
 	let enabled = manifest.omp.settings.enabled.default;
 	let baseUrl = normalizeServerBaseUrl(manifest.omp.settings.baseUrl.default);
 	let tokenFile = manifest.omp.settings.tokenFile.default;
@@ -245,7 +245,10 @@ export default function omlxPrefill(pi: ExtensionAPI): void {
 		token = undefined;
 		tokenLoaded = false;
 		clear(ctx);
-		const stored = await getPluginSettings("omlx-prefill", ctx.cwd);
+		let stored = await getPluginSettings("local-inference-status", ctx.cwd);
+		if (!("enabled" in stored) && !("baseUrl" in stored) && !("tokenFile" in stored)) {
+			stored = await getPluginSettings("omlx-prefill", ctx.cwd);
+		}
 		if (typeof stored["enabled"] === "boolean") enabled = stored["enabled"];
 		const storedBaseUrl = typeof stored["baseUrl"] === "string" ? normalizeServerBaseUrl(stored["baseUrl"]) : undefined;
 		if (storedBaseUrl !== undefined) baseUrl = storedBaseUrl;

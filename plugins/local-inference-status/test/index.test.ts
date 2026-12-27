@@ -7,7 +7,7 @@ const getPluginSettings = mock(async (_name: string, _cwd: string): Promise<Reco
 mock.module("@oh-my-pi/pi-coding-agent/extensibility/plugins", () => ({ getPluginSettings }));
 
 // Static import cannot work: mock.module must run before the plugin module is evaluated.
-const { default: omlxPrefill } = await import("../src/omlx-prefill.ts");
+const { default: localInferenceStatus } = await import("../src/local-inference-status.ts");
 
 interface ModelStub {
 	id: string;
@@ -61,7 +61,7 @@ function makeWorld(initialModel: ModelStub | undefined): { handlers: Map<string,
 			},
 		},
 	};
-	omlxPrefill(pi);
+	localInferenceStatus(pi);
 	const world = { handlers, calls, ctx, setModel: (model: ModelStub | undefined) => { currentModel = model; } };
 	lastWorld = world;
 	return world;
@@ -103,7 +103,7 @@ function allTextOf(node: UiNode): string {
 }
 
 
-describe("omlx-prefill extension", () => {
+describe("local-inference-status extension", () => {
 	test("registers turn, update, and end handlers", () => {
 		const { handlers } = makeWorld({ id: "Muse-Glimmer-1.5-30B-INT4-Q4_K", provider: "omlx" });
 		expect(handlers.has("turn_start")).toBe(true);
@@ -111,6 +111,17 @@ describe("omlx-prefill extension", () => {
 		expect(handlers.has("turn_end")).toBe(true);
 		expect(handlers.has("session_switch")).toBe(true);
 		expect(handlers.has("session_clear")).toBe(true);
+	});
+	test("falls back to legacy omlx-prefill settings when the new namespace is empty", async () => {
+		getPluginSettings.mockClear();
+		getPluginSettings.mockImplementation(async (name: string) => (name === "omlx-prefill" ? { enabled: false } : {}));
+		try {
+			const { handlers, ctx } = makeWorld({ id: "glimmer", provider: "omlx" });
+			await handlers.get("session_start")?.({}, ctx);
+			expect(getPluginSettings.mock.calls.map((call) => call[0])).toEqual(["local-inference-status", "omlx-prefill"]);
+		} finally {
+			getPluginSettings.mockImplementation(async () => ({}));
+		}
 	});
 	describe("provider switching", () => {
 		const omlxModel: ModelStub = { id: "glimmer", provider: "omlx" };
@@ -284,7 +295,7 @@ describe("omlx-prefill extension", () => {
 			for (const provider of ["omlx", "splash"]) {
 				const { handlers, calls, ctx } = makeWorld({ id: "Muse-Glimmer-1.5-30B-INT4-Q4_K", provider, baseUrl: "http://127.0.0.1:8583/v1" });
 				await handlers.get("turn_start")?.({ turnIndex: 0, timestamp: 1 }, ctx);
-				expect(calls.at(-1)?.key).toBe("omlx-prefill");
+				expect(calls.at(-1)?.key).toBe("local-inference-status");
 				expect(calls.at(-1)?.options).toEqual({ placement: "belowEditor" });
 				expect(childTextOf(renderLastCall(calls) as UiNode)).toContain("● prefill");
 				handlers.get("turn_end")?.({ turnIndex: 0, message: { role: "user", content: [] } }, ctx);
