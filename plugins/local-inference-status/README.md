@@ -1,4 +1,4 @@
-# omlx-prefill
+# local-inference-status
 
 Shows prompt processing progress for `omlx/*` and direct `splash/*` models in a row below the editor, next to the built-in status line. It is visible in Tern as well as in a plain terminal, because Tern only hosts the same OMP TUI.
 
@@ -84,7 +84,7 @@ bun run screenshots
 Verify runtime behavior by linking the plugin and restarting OMP:
 
 ```bash
-omp plugin link ./plugins/omlx-prefill
+omp plugin link ./plugins/local-inference-status
 ```
 
 ## Verification

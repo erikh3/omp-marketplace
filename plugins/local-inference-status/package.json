@@ -1,11 +1,11 @@
 {
-	"name": "omlx-prefill",
+	"name": "local-inference-status",
 	"private": true,
-	"version": "0.6.0",
+	"version": "0.7.0",
 	"description": "Shows model loading elapsed time, live prefill progress, and oMLX decode rate for omlx and direct splash models.",
 	"omp": {
 		"extensions": [
-			"./src/omlx-prefill.ts"
+			"./src/local-inference-status.ts"
 		],
 		"settings": {
 			"enabled": {
