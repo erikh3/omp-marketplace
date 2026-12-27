@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="992" height="152" viewBox="0 0 992 152">
+<rect width="100%" height="100%" rx="8" fill="#111114"/>
+<rect width="100%" height="28" rx="8" fill="#1c1c22"/>
+<circle cx="20" cy="14" r="5" fill="#ff5f57"/><circle cx="40" cy="14" r="5" fill="#febc38"/><circle cx="60" cy="14" r="5" fill="#28c840"/>
+<text x="76.0" y="19.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">omp · omlx-prefill · tern</text>
+<text x="16.0" y="58.0" fill="#8f97a5" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">omlx/Muse-Glimmer-1.5-30B-INT4-Q4_K</text>
+<text x="16.0" y="78.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">&gt; Summarize the prefill path</text>
+<text x="16.0" y="98.0" fill="#febc38" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">● loading</text>
+<rect x="110.4" y="89.0" width="153.6" height="12" rx="6" fill="#8f97a5"/>
+<rect x="110.4" y="89.0" width="95.2" height="12" rx="6" fill="#febc38"/>
+<text x="272.0" y="98.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">~62%</text>
+<text x="318.4" y="98.0" fill="#e5e5e7" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">12s</text>
+<text x="16.0" y="118.0" fill="#a2a8b4" font-family="SF Mono, Menlo, DejaVu Sans Mono, monospace" font-size="15">belowEditor placement · chrome is illustrative</text>
+</svg>
