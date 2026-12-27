@@ -159,7 +159,7 @@ function terminalEditor(prompt: string, statusRate: string | undefined): string 
 	const meterW = 120;
 	parts.push(`<rect x="${meterX.toFixed(1)}" y="${(statusBaseline - 8).toFixed(1)}" width="${meterW}" height="2" fill="#4a3f5e"/>`);
 	parts.push(textElement(WIDTH - PAD - 18 - "▦ 2.5%/1M".length * CHAR_W, statusBaseline, "▦ 2.5%/1M", muted));
-	parts.push(`<path d="M ${PAD} ${statusBaseline + 12} L ${PAD + 18} ${statusBaseline + 12} L ${PAD + 18} ${promptBaseline - 2}" fill="none" stroke="#4ade80" stroke-width="2"/>`);
+	parts.push(`<path d="M ${PAD} ${statusBaseline + 12} L ${PAD + 6} ${statusBaseline + 12} L ${PAD + 6} ${promptBaseline - 2}" fill="none" stroke="#4ade80" stroke-width="2"/>`);
 	parts.push(textElement(PAD + 18, promptBaseline, prompt, theme.hex("text")));
 	parts.push(textElement(PAD + 18 + prompt.length * CHAR_W + 1, promptBaseline, "▏", "#c084fc"));
 	return parts.join("\n");
