@@ -10,11 +10,11 @@ Tern:
 
 ![Animated omp Obsidian welcome screen in Tern](assets/welcome-tern.gif)
 
-Two layouts ship. The plain TUI version is a bordered card with the gradient logo drawn as half-block ASCII, tuned for the terminal painter. The Tern version is a borderless panel with the real Obsidian logo as an animated image (fade-in, then a looping shine sweep), plain text section heads, and per-day dailies columns. The plugin picks by whether the host renders natively (`nativeRendering()`), so a Tern pane that falls back to the terminal renderer switches to the TUI layout on the next intro tick.
+Two layouts ship. The plain TUI version is a bordered card with the gradient logo drawn as block glyphs, tuned for the terminal painter. The Tern version is a borderless panel with the real Obsidian logo as an animated image (one 2.4s shine sweep at startup, then static), plain text section heads, and per-day dailies columns. The plugin picks by whether the host renders natively (`nativeRendering()`), so a Tern pane that falls back to the terminal renderer switches to the TUI layout.
 
 The widget shows:
 
-- The Obsidian logo: a three-second purple gradient and shine animation over the ASCII logo in the plain TUI, and the real logo as an animated image with a looping shine in Tern
+- The Obsidian logo: a three-second purple gradient and shine animation over the block-glyph logo in the plain TUI, and the real logo as an animated image with one shine sweep in Tern
 - The detected vault name and current subdirectory when below the vault root
 - The active model and provider
 - Daily-note status for the last seven days
@@ -56,21 +56,8 @@ The TUI GIF paints the tree through pi-tui's terminal painter. The Tern GIF rend
 
 ## Changes in 0.3.2
 
-- In Tern, replace the ASCII logo with the real Obsidian logo as an animated SVG blob (`assets/obsidian-logo.svg`, generated from the official SVG), with a fade-in and one shine sweep at half speed. The Tern tree now uses only `row`/`col`/`text`/`kbd`/`rule`/`image` nodes, after sections, badges, canvas and `ansi` proved unreliable in native layout.
-
-## Changes in 0.3.1
-
-- Redraw the Obsidian logo as half-block pixels with separate foreground and background shades, so the diagonal gradient runs at 24 steps instead of one shade per glyph row. The intro now reveals the logo from the light top-right corner, then sweeps a shine across it. In Tern the shine keeps looping slowly after the intro; the plain TUI settles to a static gradient. The Tern demo GIF shows both phases.
-
-## Changes in 0.3.0
-
-- Split the welcome into two layouts: a bordered, dense TUI card and a borderless Tern panel with a model badge and per-day badge columns. Selection follows `nativeRendering()`, so a Tern fallback switches to the TUI layout.
+- Replace the hand-drawn rows renderer with a native pi-tui JSX widget. The plain TUI version is a bordered card with the gradient block-glyph logo; the Tern version is a borderless panel with the real Obsidian logo (`assets/obsidian-logo.svg`) as an animated image blob, plain text section heads, per-day dailies columns, and a full-width 3x2 recent-edits grid. Layout scales by viewport width. Selection follows `nativeRendering()`, so a Tern fallback switches to the TUI layout. Tern uses only `row`/`col`/`text`/`kbd`/`rule`/`image` nodes, after sections, badges, canvas and `ansi` proved unreliable in native layout.
 - Generate `assets/welcome-tui.gif` and `assets/welcome-tern.gif` from the two trees; `bun run demo` falls back to rsvg-convert plus ffmpeg when ImageMagick is absent.
-
-## Changes in 0.2.0
-
-- Replace the hand-drawn rows renderer with a native pi-tui JSX widget. Tern draws the card, sections, keycaps, and note links directly instead of falling back to a text canvas, and plain terminals paint the same tree.
-- Keep the gradient logo as the only canvas node; daily notes and recent edits link to `obsidian://` URLs through native link spans.
 
 ## Changes in 0.1.2
 

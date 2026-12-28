@@ -35,7 +35,7 @@ export function truncate(text: string, width: number): string {
   const segmenter = new Intl.Segmenter("en", { granularity: "grapheme" });
   for (const segment of segmenter.segment(text)) {
     const cluster = segment.segment;
-    const escape = cluster.match(/^\x1b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))/)?.[0];
+    const escape = cluster.match(/^\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))/)?.[0];
     if (escape) {
       output += escape;
       continue;
@@ -304,13 +304,16 @@ export default function obsidianWelcome(pi: ExtensionAPI): void {
     const info = await vaultInfo(obsidianVault.path);
 
     ctx.setTimeout(() => {
+      // Restart the shine clock: the module-level clock survives across
+      // sessions, so a stale value would skip the sweep after the first.
+      shineStartedAt = undefined;
       const startedAt = performance.now();
       showWelcome(ctx, model, provider, obsidianVault, info, introLogoFrame(0));
       introTimer = stopTimer(introTimer);
       shineTimer = stopTimer(shineTimer);
-      const shineStartedAt = performance.now();
+      const shineTimerStartedAt = performance.now();
       shineTimer = setInterval(() => {
-        if (performance.now() - shineStartedAt >= SHINE_MS || !isTernHost()) {
+        if (performance.now() - shineTimerStartedAt >= SHINE_MS || !isTernHost()) {
           shineTimer = stopTimer(shineTimer);
           return;
         }

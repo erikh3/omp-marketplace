@@ -162,7 +162,7 @@ describe("ternWelcomeTree", () => {
     expect(json).toContain("for prompt actions");
     expect(json).toContain("to run python");
   });
-  test("recent edits lay out as a two-column grid", () => {
+  test("recent edits lay out as a three-column grid", () => {
     const { json } = describeTreeOf(ternWelcomeTree(fiveEditFixture(), () => 160));
     expect(json).toContain("edit-row-0");
     expect(json).toContain("edit-row-1");

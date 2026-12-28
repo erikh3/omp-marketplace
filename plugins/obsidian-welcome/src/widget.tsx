@@ -32,7 +32,7 @@ export interface Vault {
 export interface WelcomeTreeInput {
   /** Pre-rendered gradient logo rows (ANSI); the TUI canvas paints them centered. */
   logo: readonly string[];
-  /** Blob id of the animated real-logo GIF, registered for native (Tern) hosts. */
+  /** Blob id of the animated real-logo SVG shine frames, registered for native (Tern) hosts. */
   logoBlobId?: string;
   model: string;
   provider: string;
@@ -161,11 +161,11 @@ function editsGrid(vault: VaultInfo, detectedVault: Vault, showAge: boolean): JS
             />
           </row>
         ))}
-        {triple.length < 3 ? (
-          <row key="edit-empty" {...cellSize}>
+        {Array.from({ length: 3 - triple.length }, (_, pad) => (
+          <row key={`edit-empty-${pad}`} {...cellSize}>
             <text key="blank" text=" " />
           </row>
-        ) : null}
+        ))}
       </row>,
     );
   }

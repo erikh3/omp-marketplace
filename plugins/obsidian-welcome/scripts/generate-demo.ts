@@ -153,18 +153,6 @@ function contentWidth(content: unknown): number {
   return 0;
 }
 
-function trimmedRowsLines(node: TreeNode): string[] {
-  const lines = Array.isArray(node.p?.lines) ? (node.p.lines as string[]) : [];
-  const visible = (line: string) => line.replaceAll(/\x1b\[[0-9;]*m/g, "");
-  const indents = lines
-    .map((line) => {
-      const plain = visible(line);
-      return plain.length > plain.trimStart().length ? plain.length - plain.trimStart().length : 0;
-    })
-    .filter((_, index) => visibleLength(lines[index]!) > 0);
-  const minIndent = indents.length > 0 ? Math.min(...indents) : 0;
-  return lines.map((line) => line.slice(minIndent).replace(/ +$/, ""));
-}
 function measure(node: TreeNode): { w: number; h: number } {
   switch (node.k) {
     case "text":
@@ -178,10 +166,8 @@ function measure(node: TreeNode): { w: number; h: number } {
     case "image":
       return { w: Math.round((Number(node.p?.w ?? 96)) / CELL_WIDTH), h: Math.round((Number(node.p?.h ?? 96)) / LINE_HEIGHT) };
     case "ansi": {
-      const lines = node.k === "ansi"
-        ? String(node.p?.text ?? "").split("\n")
-        : trimmedRowsLines(node);
-      return { w: Math.max(1, ...lines.map(visibleLength)), h: Math.max(1, lines.length) };
+      const ansiLines = String(node.p?.text ?? "").split("\n");
+      return { w: Math.max(1, ...ansiLines.map(visibleLength)), h: Math.max(1, ansiLines.length) };
     }
     case "rule":
       return { w: 0, h: 1 };
@@ -311,9 +297,7 @@ function drawNode(node: TreeNode, x: number, y: number, availW: number, out: str
       return;
     }
     case "ansi": {
-      const lines = node.k === "ansi"
-        ? String(node.p?.text ?? "").split("\n")
-        : trimmedRowsLines(node);
+      const lines = String(node.p?.text ?? "").split("\n");
       for (const [rowIndex, line] of lines.entries()) {
         const spans = ansiSpans(line)
           .map((span) => `<tspan fill="${span.color}"${span.bold ? ' font-weight="700"' : ""}>${escapeXml(span.text)}</tspan>`)
@@ -357,7 +341,6 @@ function drawNode(node: TreeNode, x: number, y: number, availW: number, out: str
 }
 
 function renderTernTreeSvg(tree: TreeNode, shineX: number): string {
-  const env = corpusEnvironment("dark");
   const size = measure(tree);
   // Fixed width across frames: intro frames trim the logo narrower, and
   // varying PNG dimensions make the GIF encoder drop frames.
