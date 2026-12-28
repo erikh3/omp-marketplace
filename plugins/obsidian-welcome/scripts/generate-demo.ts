@@ -201,25 +201,31 @@ function toneColor(token: string | undefined): string {
   return (name && TERN_COLORS[name]) || TERN_COLORS.text!;
 }
 
-let logoPngBase64: string | null | undefined;
-/** Rasterize the mid-shine logo once for embedding in demo frames. */
-function logoPng(): string | null {
-  if (logoPngBase64 !== undefined) return logoPngBase64;
-  logoPngBase64 = null;
+const logoPngCache = new Map<number, string | null>();
+/** Rasterize the logo with the shine band at `shineX` for embedding in demo frames. */
+function logoPng(shineX: number): string | null {
+  const key = Math.round(shineX);
+  const cached = logoPngCache.get(key);
+  if (cached !== undefined) return cached;
   const rsvg = Bun.which("rsvg-convert");
-  if (!rsvg) return null;
-  const svg = readFileSync(join(PLUGIN_ROOT, "assets", "obsidian-logo.svg"), "utf8").replace(/^\uFEFF/, "").replace("__SHINE_X__", "360");
-  const pngPath = join(PLUGIN_ROOT, ".demo-frames", "logo.png");
+  if (!rsvg) {
+    logoPngCache.set(key, null);
+    return null;
+  }
+  const svg = readFileSync(join(PLUGIN_ROOT, "assets", "obsidian-logo.svg"), "utf8").replace(/^\uFEFF/, "").replace("__SHINE_X__", String(key));
+  const pngPath = join(PLUGIN_ROOT, ".demo-frames", `logo-${key}.png`);
   mkdirSync(dirname(pngPath), { recursive: true });
   const result = spawnSync(rsvg, ["-w", "144", "-h", "144", "-o", pngPath, "-"], { input: Buffer.from(svg, "utf8") });
+  let value: string | null = null;
   if (result.status === 0) {
     try {
-      logoPngBase64 = readFileSync(pngPath).toString("base64");
+      value = readFileSync(pngPath).toString("base64");
     } catch {
-      logoPngBase64 = null;
+      value = null;
     }
   }
-  return logoPngBase64;
+  logoPngCache.set(key, value);
+  return value;
 }
 
 function textSvg(x: number, baseline: number, content: unknown): string {
@@ -236,7 +242,7 @@ function textSvg(x: number, baseline: number, content: unknown): string {
   return `<text x="${x.toFixed(1)}" y="${baseline.toFixed(1)}" xml:space="preserve">${tspans}</text>`;
 }
 
-function drawNode(node: TreeNode, x: number, y: number, availW: number, out: string[]): void {
+function drawNode(node: TreeNode, x: number, y: number, availW: number, out: string[], shineX: number): void {
   const baseline = y * LINE_HEIGHT + LINE_HEIGHT - 6;
   const px = (cells: number) => PADDING + cells * CELL_WIDTH;
   switch (node.k) {
@@ -265,7 +271,7 @@ function drawNode(node: TreeNode, x: number, y: number, availW: number, out: str
       const w = Number(node.p?.w ?? 96);
       const h = Number(node.p?.h ?? 96);
       const top = y * LINE_HEIGHT + 2;
-      const png = logoPng();
+      const png = logoPng(shineX);
       if (png) {
         out.push(`<image href="data:image/png;base64,${png}" x="${px(x).toFixed(1)}" y="${top.toFixed(1)}" width="${w}" height="${h}"/>`);
       } else {
@@ -290,7 +296,7 @@ function drawNode(node: TreeNode, x: number, y: number, availW: number, out: str
       out.push(textSvg(px(x), baseline, node.p?.head));
       let childY = y + 1;
       for (const child of node.c ?? []) {
-        drawNode(child, x + 2, childY, availW - 2, out);
+        drawNode(child, x + 2, childY, availW - 2, out, shineX);
         childY += measure(child).h + gapOf(node, V_GAP);
       }
       return;
@@ -301,7 +307,7 @@ function drawNode(node: TreeNode, x: number, y: number, availW: number, out: str
       for (const child of node.c ?? []) {
         const childW = child.k === "rule" ? colW : measure(child).w;
         const childX = node.p?.align === "center" ? x + (colW - childW) / 2 : x;
-        drawNode(child, childX, childY, childW, out);
+        drawNode(child, childX, childY, childW, out, shineX);
         childY += measure(child).h + gapOf(node, V_GAP);
       }
       return;
@@ -310,7 +316,7 @@ function drawNode(node: TreeNode, x: number, y: number, availW: number, out: str
       let childX = x;
       for (const child of node.c ?? []) {
         const childW = child.k === "rule" ? availW : measure(child).w;
-        drawNode(child, childX, y, childW, out);
+        drawNode(child, childX, y, childW, out, shineX);
         childX += childW + gapOf(node, H_GAP);
       }
       return;
@@ -320,7 +326,7 @@ function drawNode(node: TreeNode, x: number, y: number, availW: number, out: str
   }
 }
 
-function renderTernTreeSvg(tree: TreeNode): string {
+function renderTernTreeSvg(tree: TreeNode, shineX: number): string {
   const env = corpusEnvironment("dark");
   const size = measure(tree);
   // Fixed width across frames: intro frames trim the logo narrower, and
@@ -328,7 +334,7 @@ function renderTernTreeSvg(tree: TreeNode): string {
   const width = Math.ceil(PADDING * 2 + TERMINAL_WIDTH * CELL_WIDTH);
   const height = Math.ceil(PADDING * 2 + size.h * LINE_HEIGHT);
   const parts: string[] = [];
-  drawNode(tree, 0, 0, TERMINAL_WIDTH, parts);
+  drawNode(tree, 0, 0, TERMINAL_WIDTH, parts, shineX);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
 <rect width="100%" height="100%" rx="10" fill="#17121f"/>
 <g font-family="Menlo, Monaco, monospace" font-size="${FONT_SIZE}px">${parts.join("\n")}</g>
@@ -364,9 +370,9 @@ async function renderTuiSvg(logo: readonly string[]): Promise<string> {
   return renderSvg(paintNode(corpusEnvironment("dark"), tree as unknown as UiNode, TERMINAL_WIDTH).rows);
 }
 
-async function renderTernSvg(logo: readonly string[]): Promise<string> {
+async function renderTernSvg(logo: readonly string[], shineX: number): Promise<string> {
   const tree = ternWelcomeTree(await fixtureInput(logo));
-  return renderTernTreeSvg(describeTree(tree as unknown as UiNode, corpusEnvironment("dark"), TERMINAL_WIDTH) as TreeNode);
+  return renderTernTreeSvg(describeTree(tree as unknown as UiNode, corpusEnvironment("dark"), TERMINAL_WIDTH) as TreeNode, shineX);
 }
 
 async function run(command: string, args: string[]): Promise<void> {
@@ -416,10 +422,10 @@ async function generateHost(host: "tui" | "tern"): Promise<void> {
   const frameCount = host === "tern" ? FRAME_COUNT * 2 : FRAME_COUNT;
   for (let index = 0; index < frameCount; index++) {
     const progress = Math.min(index / (FRAME_COUNT - 6), 1);
-    const frame = host === "tern" && index >= FRAME_COUNT
-      ? introLogoFrame(1)
-      : introLogoFrame(progress);
-    const svg = host === "tui" ? await renderTuiSvg(frame) : await renderTernSvg(frame);
+    const logo = host === "tern" && index >= FRAME_COUNT ? introLogoFrame(1) : introLogoFrame(progress);
+    // Tern shine: one 2.4s sweep at the demo frame rate, then hold static.
+    const shineX = host === "tern" ? Math.min(720, (index * FRAME_DELAY * 10 / 2400) * 720) : 360;
+    const svg = host === "tui" ? await renderTuiSvg(logo) : await renderTernSvg(logo, shineX);
     const svgPath = join(frameDirectory, `${String(index).padStart(3, "0")}.svg`);
     await Bun.write(svgPath, svg);
     framePaths.push(svgPath);
