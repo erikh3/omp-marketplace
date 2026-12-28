@@ -139,13 +139,18 @@ function editsSection(vault: VaultInfo, detectedVault: Vault, linkTone: "path" |
 /** Tern recent edits: three columns, two rows, full widget width; the last cell stays empty for five edits. */
 function editsGrid(vault: VaultInfo, detectedVault: Vault, showAge: boolean): JSXNode | null {
   if (vault.recentEdits.length === 0) return null;
+  // Pin every cell to the widest entry's width (capped) so columns line up
+  // even when names differ in length; min alone is only a floor.
+  const widest = Math.max(...vault.recentEdits.map((note) => 1 + 2 + note.name.length + (showAge ? ` · ${note.editedAgo}`.length : 0)));
+  const cellW = `${Math.min(30, Math.max(24, widest))}ch` as `${number}ch`;
+  const cellSize = { min: { w: cellW }, max: { w: cellW } };
   const rows: JSXNode[] = [];
   for (let i = 0; i < vault.recentEdits.length; i += 3) {
     const triple = vault.recentEdits.slice(i, i + 3);
     rows.push(
       <row key={`edit-row-${i / 3}`} gap="md" align="start">
         {triple.map((note, j) => (
-          <row key={`edit-${i + j}`} gap="sm" align="center" min={{ w: "24ch" }}>
+          <row key={`edit-${i + j}`} gap="sm" align="center" {...cellSize}>
             <text key="bullet" spans={[{ t: "•", s: "muted" }]} />
             <text
               key="note"
@@ -157,7 +162,7 @@ function editsGrid(vault: VaultInfo, detectedVault: Vault, showAge: boolean): JS
           </row>
         ))}
         {triple.length < 3 ? (
-          <row key="edit-empty" min={{ w: "24ch" }}>
+          <row key="edit-empty" {...cellSize}>
             <text key="blank" text=" " />
           </row>
         ) : null}

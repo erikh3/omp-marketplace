@@ -112,14 +112,17 @@ function gapOf(node: TreeNode, table: Record<string, number>): number {
   return typeof value === "string" ? table[value] ?? 0 : 0;
 }
 
-function minWidthCells(node: TreeNode): number {
-  const w = (node.p?.min as { w?: string } | undefined)?.w;
+function extentCells(value: unknown): number | undefined {
+  const w = (value as { w?: string } | undefined)?.w;
   const match = typeof w === "string" ? /^(\d+)ch$/.exec(w) : null;
-  return match ? Number(match[1]) : 0;
+  return match ? Number(match[1]) : undefined;
 }
 
 function effectiveWidth(node: TreeNode): number {
-  return Math.max(measure(node).w, minWidthCells(node));
+  const intrinsic = measure(node).w;
+  const min = extentCells(node.p?.min);
+  const max = extentCells(node.p?.max);
+  return Math.min(max ?? Infinity, Math.max(min ?? 0, intrinsic));
 }
 
 interface SpanProp {
