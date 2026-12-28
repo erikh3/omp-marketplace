@@ -112,6 +112,16 @@ function gapOf(node: TreeNode, table: Record<string, number>): number {
   return typeof value === "string" ? table[value] ?? 0 : 0;
 }
 
+function minWidthCells(node: TreeNode): number {
+  const w = (node.p?.min as { w?: string } | undefined)?.w;
+  const match = typeof w === "string" ? /^(\d+)ch$/.exec(w) : null;
+  return match ? Number(match[1]) : 0;
+}
+
+function effectiveWidth(node: TreeNode): number {
+  return Math.max(measure(node).w, minWidthCells(node));
+}
+
 interface SpanProp {
   t: string;
   s?: string;
@@ -172,7 +182,7 @@ function measure(node: TreeNode): { w: number; h: number } {
     }
     case "row": {
       const children = node.c ?? [];
-      const widths = children.map((child) => measure(child).w);
+      const widths = children.map((child) => effectiveWidth(child));
       const heights = children.map((child) => measure(child).h);
       return {
         w: widths.reduce((sum, value) => sum + value, 0) + gapOf(node, H_GAP) * Math.max(0, children.length - 1),
@@ -315,7 +325,7 @@ function drawNode(node: TreeNode, x: number, y: number, availW: number, out: str
     case "row": {
       let childX = x;
       for (const child of node.c ?? []) {
-        const childW = child.k === "rule" ? availW : measure(child).w;
+        const childW = child.k === "rule" ? availW : effectiveWidth(child);
         drawNode(child, childX, y, childW, out, shineX);
         childX += childW + gapOf(node, H_GAP);
       }
