@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { mkdir, rm, stat, utimes } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
@@ -7,7 +7,6 @@ import type { UiNode } from "@oh-my-pi/pi-tui/node";
 import { corpusEnvironment, describeTree } from "@oh-my-pi/pi-tui/testing/index";
 import { registerBlob } from "@oh-my-pi/pi-tui/native/blobs";
 import { paintNode } from "@oh-my-pi/pi-tui/term/paint";
-import type { Theme } from "@oh-my-pi/pi-tui/theme/contract";
 
 import { findVaultFromDirectory, idleLogoFrame, introLogoFrame, logoRowsForFrame, type LogoFrame, vaultInfo } from "../src/obsidian-welcome.ts";
 import { ternWelcomeTree, tuiWelcomeTree, type WelcomeTreeInput } from "../src/widget.tsx";
@@ -185,58 +184,94 @@ function measure(node: TreeNode): { w: number; h: number } {
   }
 }
 
-function toneColor(theme: Theme, token: string | undefined): string {
+/** Colors sampled from the live Tern theme, not the corpus test palette. */
+const TERN_COLORS: Record<string, string> = {
+  accent: "#b18cff",
+  text: "#e9e9f4",
+  muted: "#8b8ba3",
+  success: "#35d99a",
+  link: "#35d99a",
+  path: "#2dd4bf",
+  warning: "#f5c26b",
+  error: "#f26d6d",
+};
+
+function toneColor(token: string | undefined): string {
   const name = token === "dim" ? "muted" : token;
-  if (!name) return theme.hex("text");
-  try {
-    return theme.hex(name);
-  } catch {
-    return theme.hex("text");
-  }
+  return (name && TERN_COLORS[name]) || TERN_COLORS.text!;
 }
 
-function textSvg(x: number, baseline: number, content: unknown, theme: Theme): string {
+let logoPngBase64: string | null | undefined;
+/** Rasterize the mid-shine logo once for embedding in demo frames. */
+function logoPng(): string | null {
+  if (logoPngBase64 !== undefined) return logoPngBase64;
+  logoPngBase64 = null;
+  const rsvg = Bun.which("rsvg-convert");
+  if (!rsvg) return null;
+  const svg = readFileSync(join(PLUGIN_ROOT, "assets", "obsidian-logo.svg"), "utf8").replace(/^\uFEFF/, "").replace("__SHINE_X__", "360");
+  const pngPath = join(PLUGIN_ROOT, ".demo-frames", "logo.png");
+  mkdirSync(dirname(pngPath), { recursive: true });
+  const result = spawnSync(rsvg, ["-w", "144", "-h", "144", "-o", pngPath, "-"], { input: Buffer.from(svg, "utf8") });
+  if (result.status === 0) {
+    try {
+      logoPngBase64 = readFileSync(pngPath).toString("base64");
+    } catch {
+      logoPngBase64 = null;
+    }
+  }
+  return logoPngBase64;
+}
+
+function textSvg(x: number, baseline: number, content: unknown): string {
   if (typeof content === "string") {
-    return `<text x="${x.toFixed(1)}" y="${baseline.toFixed(1)}" fill="${theme.hex("text")}" xml:space="preserve">${escapeXml(content)}</text>`;
+    return `<text x="${x.toFixed(1)}" y="${baseline.toFixed(1)}" fill="${TERN_COLORS.text}" xml:space="preserve">${escapeXml(content)}</text>`;
   }
   if (!Array.isArray(content)) return "";
   const tspans = (content as SpanProp[]).map((span) => {
     const tokens = (span.s ?? "").split(/\s+/).filter(Boolean);
-    const color = toneColor(theme, tokens.find((token) => !["strong", "em"].includes(token)));
+    const color = toneColor(tokens.find((token) => !["strong", "em"].includes(token)));
     const bold = tokens.includes("strong");
     return `<tspan fill="${color}"${bold ? ' font-weight="700"' : ""}>${escapeXml(span.t)}</tspan>`;
   }).join("");
   return `<text x="${x.toFixed(1)}" y="${baseline.toFixed(1)}" xml:space="preserve">${tspans}</text>`;
 }
 
-function drawNode(node: TreeNode, x: number, y: number, availW: number, theme: Theme, out: string[]): void {
+function drawNode(node: TreeNode, x: number, y: number, availW: number, out: string[]): void {
   const baseline = y * LINE_HEIGHT + LINE_HEIGHT - 6;
   const px = (cells: number) => PADDING + cells * CELL_WIDTH;
   switch (node.k) {
     case "text":
-      out.push(textSvg(px(x), baseline, node.p?.text ?? node.p?.spans, theme));
+      out.push(textSvg(px(x), baseline, node.p?.text ?? node.p?.spans));
       return;
     case "kbd": {
       const keys = Array.isArray(node.p?.keys) ? (node.p.keys as string[]) : [];
-      out.push(`<text x="${px(x).toFixed(1)}" y="${baseline.toFixed(1)}" xml:space="preserve"><tspan fill="${toneColor(theme, "muted")}">[</tspan><tspan fill="${toneColor(theme, "accent")}">${escapeXml(keys.join("+"))}</tspan><tspan fill="${toneColor(theme, "muted")}">]</tspan></text>`);
+      const label = keys.join("+");
+      const w = (label.length + 2) * CELL_WIDTH;
+      out.push(`<rect x="${px(x).toFixed(1)}" y="${(baseline - 16).toFixed(1)}" width="${w.toFixed(1)}" height="22" rx="6" fill="#26263a" stroke="#3a3a52"/>`);
+      out.push(`<text x="${(px(x) + w / 2).toFixed(1)}" y="${baseline.toFixed(1)}" text-anchor="middle" fill="${TERN_COLORS.text}">${escapeXml(label)}</text>`);
       return;
     }
     case "badge": {
       const label = String(node.p?.text ?? "");
       const w = (label.length + 2) * CELL_WIDTH;
       out.push(`<rect x="${px(x).toFixed(1)}" y="${(baseline - 16).toFixed(1)}" width="${w.toFixed(1)}" height="22" rx="11" fill="#2e2542" stroke="#4a3f5e"/>`);
-      out.push(textSvg(px(x + 1), baseline, label, theme));
+      out.push(textSvg(px(x + 1), baseline, label));
       return;
     }
     case "rule":
-      out.push(`<line x1="${px(x).toFixed(1)}" y1="${(baseline - 6).toFixed(1)}" x2="${px(x + availW).toFixed(1)}" y2="${(baseline - 6).toFixed(1)}" stroke="${toneColor(theme, "muted")}" stroke-width="1"/>`);
+      out.push(`<line x1="${px(x).toFixed(1)}" y1="${(baseline - 6).toFixed(1)}" x2="${px(x + availW).toFixed(1)}" y2="${(baseline - 6).toFixed(1)}" stroke="${TERN_COLORS.muted}" stroke-width="1"/>`);
       return;
     case "image": {
       const w = Number(node.p?.w ?? 96);
       const h = Number(node.p?.h ?? 96);
       const top = y * LINE_HEIGHT + 2;
-      out.push(`<rect x="${px(x).toFixed(1)}" y="${top.toFixed(1)}" width="${w}" height="${h}" rx="12" fill="${toneColor(theme, "accent")}" opacity="0.85"/>`);
-      out.push(`<text x="${(px(x) + w / 2).toFixed(1)}" y="${(top + h / 2 + 6).toFixed(1)}" text-anchor="middle" fill="#ffffff">${escapeXml(String(node.p?.alt ?? "image"))}</text>`);
+      const png = logoPng();
+      if (png) {
+        out.push(`<image href="data:image/png;base64,${png}" x="${px(x).toFixed(1)}" y="${top.toFixed(1)}" width="${w}" height="${h}"/>`);
+      } else {
+        out.push(`<rect x="${px(x).toFixed(1)}" y="${top.toFixed(1)}" width="${w}" height="${h}" rx="12" fill="${TERN_COLORS.accent}" opacity="0.85"/>`);
+        out.push(`<text x="${(px(x) + w / 2).toFixed(1)}" y="${(top + h / 2 + 6).toFixed(1)}" text-anchor="middle" fill="#ffffff">${escapeXml(String(node.p?.alt ?? "image"))}</text>`);
+      }
       return;
     }
     case "ansi": {
@@ -252,10 +287,10 @@ function drawNode(node: TreeNode, x: number, y: number, availW: number, theme: T
       return;
     }
     case "section": {
-      out.push(textSvg(px(x), baseline, node.p?.head, theme));
+      out.push(textSvg(px(x), baseline, node.p?.head));
       let childY = y + 1;
       for (const child of node.c ?? []) {
-        drawNode(child, x + 2, childY, availW - 2, theme, out);
+        drawNode(child, x + 2, childY, availW - 2, out);
         childY += measure(child).h + gapOf(node, V_GAP);
       }
       return;
@@ -266,7 +301,7 @@ function drawNode(node: TreeNode, x: number, y: number, availW: number, theme: T
       for (const child of node.c ?? []) {
         const childW = child.k === "rule" ? colW : measure(child).w;
         const childX = node.p?.align === "center" ? x + (colW - childW) / 2 : x;
-        drawNode(child, childX, childY, childW, theme, out);
+        drawNode(child, childX, childY, childW, out);
         childY += measure(child).h + gapOf(node, V_GAP);
       }
       return;
@@ -275,7 +310,7 @@ function drawNode(node: TreeNode, x: number, y: number, availW: number, theme: T
       let childX = x;
       for (const child of node.c ?? []) {
         const childW = child.k === "rule" ? availW : measure(child).w;
-        drawNode(child, childX, y, childW, theme, out);
+        drawNode(child, childX, y, childW, out);
         childX += childW + gapOf(node, H_GAP);
       }
       return;
@@ -287,14 +322,13 @@ function drawNode(node: TreeNode, x: number, y: number, availW: number, theme: T
 
 function renderTernTreeSvg(tree: TreeNode): string {
   const env = corpusEnvironment("dark");
-  const theme = env.theme();
   const size = measure(tree);
   // Fixed width across frames: intro frames trim the logo narrower, and
   // varying PNG dimensions make the GIF encoder drop frames.
   const width = Math.ceil(PADDING * 2 + TERMINAL_WIDTH * CELL_WIDTH);
   const height = Math.ceil(PADDING * 2 + size.h * LINE_HEIGHT);
   const parts: string[] = [];
-  drawNode(tree, 0, 0, TERMINAL_WIDTH, theme, parts);
+  drawNode(tree, 0, 0, TERMINAL_WIDTH, parts);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
 <rect width="100%" height="100%" rx="10" fill="#17121f"/>
 <g font-family="Menlo, Monaco, monospace" font-size="${FONT_SIZE}px">${parts.join("\n")}</g>
