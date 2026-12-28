@@ -46,8 +46,8 @@ function obsidianUrl(vaultName: string, file: string): string {
 
 function dailyMarker(day: DailyDay, vaultName: string): TspSpan {
   return day.exists
-    ? { t: " ▣ ", s: "success", href: obsidianUrl(vaultName, `Daily/${day.date}`) }
-    : { t: " ☐ ", s: "dim" };
+    ? { t: " ▣  ", s: "success", href: obsidianUrl(vaultName, `Daily/${day.date}`) }
+    : { t: " ☐  ", s: "dim" };
 }
 
 function logoCanvas(logo: readonly string[]): JSXNode {
@@ -185,7 +185,7 @@ function dailiesLabelsOverMarkers(vault: VaultInfo, vaultName: string): JSXNode 
   const markerSpans: TspSpan[] = previous.map((day) => dailyMarker(day, vaultName));
   if (today) {
     labelSpans.push({ t: "│ ", s: "muted" }, { t: `${today.label} `, s: "accent strong" }, { t: "(today)", s: "muted" });
-    markerSpans.push({ t: "│", s: "muted" }, dailyMarker(today, vaultName), { t: ` ${vault.today}`, s: "muted" });
+    markerSpans.push({ t: "│ ", s: "muted" }, dailyMarker(today, vaultName), { t: ` ${vault.today}`, s: "muted" });
   }
   return (
     <col key="dailies" gap="none">
