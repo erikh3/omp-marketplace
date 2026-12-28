@@ -6,7 +6,9 @@ import { dirname, join } from "node:path";
 import type { UiNode } from "@oh-my-pi/pi-tui/node";
 import { corpusEnvironment, describeTree } from "@oh-my-pi/pi-tui/testing/index";
 import { registerBlob } from "@oh-my-pi/pi-tui/native/blobs";
-import { paintNode } from "@oh-my-pi/pi-tui/term/paint";
+import { paintNode, staticEnvironment } from "@oh-my-pi/pi-tui/term/paint";
+import { loadThemeJsonSync } from "@oh-my-pi/pi-tui/theme/loader";
+import { createTheme } from "@oh-my-pi/pi-tui/theme/theme";
 
 import { findVaultFromDirectory, introLogoFrame, vaultInfo } from "../src/obsidian-welcome.ts";
 import { ternWelcomeTree, tuiWelcomeTree, type WelcomeTreeInput } from "../src/widget.tsx";
@@ -97,9 +99,24 @@ function renderSvg(lines: readonly string[]): string {
   }).join("\n");
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-<rect width="100%" height="100%" rx="10" fill="#1e1e2e"/>
+<rect width="100%" height="100%" rx="10" fill="#1f2333"/>
 <g font-family="Menlo, Monaco, monospace" font-size="${FONT_SIZE}px">${text}</g>
 </svg>\n`;
+}
+
+/**
+ * TUI demo environment with the live terminal's accent. The built-in dark
+ * theme paints `accent` (heads, note names via `path`) yellow; the live
+ * dark-tokyo-night theme paints it purple, and the demo GIF must match.
+ */
+function liveThemeEnvironment() {
+  const json = loadThemeJsonSync("dark");
+  const theme = createTheme({
+    ...json,
+    vars: { ...json.vars, accent: "#b69bf1" },
+    colors: { ...json.colors, mdLink: "#b69bf1" },
+  } as Parameters<typeof createTheme>[0]);
+  return staticEnvironment(theme, { now: DEMO_NOW.getTime() });
 }
 
 /* Tern frames: lay out the described native tree on a monospace grid. */
@@ -380,7 +397,7 @@ async function fixtureInput(logo: readonly string[]): Promise<WelcomeTreeInput> 
 
 async function renderTuiSvg(logo: readonly string[]): Promise<string> {
   const tree = tuiWelcomeTree(await fixtureInput(logo));
-  return renderSvg(paintNode(corpusEnvironment("dark"), tree as unknown as UiNode, TERMINAL_WIDTH).rows);
+  return renderSvg(paintNode(liveThemeEnvironment(), tree as unknown as UiNode, TERMINAL_WIDTH).rows);
 }
 
 async function renderTernSvg(logo: readonly string[], shineX: number): Promise<string> {
