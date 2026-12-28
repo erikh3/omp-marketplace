@@ -237,11 +237,13 @@ export function tuiWelcomeTree(input: WelcomeTreeInput): JSXNode {
           />
         </col>
         <col key="details" grow={1} gap="none">
-          <section key="tips" head="Tips">
-        <col key="tip-rows" gap="xs">{TIPS.map(([key, text], index) => tipCell(key, text, `tip-${index}`))}</col>
-          </section>
+          <col key="tips" gap="none">
+            <text key="tips-head" spans={[{ t: "Tips", s: "strong" }]} />
+            <col key="tip-rows" gap="xs">{TIPS.map(([key, text], index) => tipCell(key, text, `tip-${index}`))}</col>
+          </col>
           <rule key="separator" />
-          <section key="vault" head={vaultHead(detectedVault)}>
+          <col key="vault" gap="none">
+            <text key="vault-head" spans={vaultHead(detectedVault)} />
             <col key="vault-rows" gap="sm">
               <row key="dailies-row" gap="sm" align="start">
                 <text key="dailies-label" spans={[{ t: "Dailies", s: "strong" }]} />
@@ -249,7 +251,7 @@ export function tuiWelcomeTree(input: WelcomeTreeInput): JSXNode {
               </row>
               {editsSection(vault, detectedVault, "path")}
             </col>
-          </section>
+          </col>
         </col>
       </row>
     </card>

@@ -120,7 +120,7 @@ describe("tuiWelcomeTree", () => {
     expect(described.k).toBe("card");
     // Only the gradient logo is a rows node; everything else is a native node the terminal painter draws.
     expect(found.filter((kind) => kind === "rows")).toHaveLength(1);
-    expect(found).toContain("section");
+    expect(found).not.toContain("section");
     expect(found).toContain("kbd");
     expect(found).toContain("rule");
     expect(found).not.toContain("badge");
