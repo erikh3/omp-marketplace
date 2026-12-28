@@ -10,14 +10,17 @@ import type { Vault, VaultInfo } from "./widget.tsx";
 import { ternWelcomeTree, tuiWelcomeTree } from "./widget.tsx";
 
 const WIDGET_KEY = "obsidian-welcome";
+const RESET = "\x1b[0m";
 const INTRO_MS = 3000;
 const INTRO_TICK_MS = 33;
-const REVEAL_FRACTION = 0.45;
+const INTRO_SWEEPS = 2.5;
+const INTRO_SHINE_TRAVERSALS = 3;
 const SHINE_HALF_WIDTH = 0.18;
-const REVEAL_EDGE = 0.08;
-const IDLE_TICK_MS = 120;
-const IDLE_PERIOD_MS = 4500;
-const IDLE_SHINE_STRENGTH = 0.5;
+
+interface ShineConfig {
+  strength: number;
+  pos: number;
+}
 
 export function visibleWidth(text: string): number {
   return Bun.stringWidth(text, { countAnsiEscapeCodes: false, ambiguousIsNarrow: true });
@@ -109,134 +112,61 @@ function formatTimeAgo(modifiedAt: number, now = Date.now()): string {
   return `${Math.floor(days / 365)}y ago`;
 }
 
-/** One logo animation state: reveal front (0..1 along the diagonal), shine position and strength. */
-export interface LogoFrame {
-  reveal: number;
-  shinePos: number;
-  shineStrength: number;
-}
-
-const SETTLED_FRAME: LogoFrame = { reveal: 1, shinePos: 0, shineStrength: 0 };
-
-/** Intro frame for progress in [0, 1]: diagonal reveal, then two shine sweeps that fade out. */
-export function introLogoFrame(progress: number): LogoFrame {
-  const clamped = Math.min(Math.max(progress, 0), 1);
-  const reveal = Math.min(clamped / REVEAL_FRACTION, 1);
-  const shinePos = ((clamped * 2.2) % 1.2) - 0.1;
-  const shineStrength = clamped >= 0.9 ? 0.85 * ((1 - clamped) / 0.1) : 0.85;
-  return { reveal, shinePos, shineStrength };
-}
-
-/** Idle frame for Tern: no reveal, a slow shine loop. */
-export function idleLogoFrame(elapsedMs: number): LogoFrame {
-  return {
-    reveal: 1,
-    shinePos: ((elapsedMs / IDLE_PERIOD_MS) % 1.2) - 0.1,
-    shineStrength: IDLE_SHINE_STRENGTH,
-  };
-}
-
-// Quadrant masks (TL=8, TR=4, BL=2, BR=1) for the block glyphs in OBSIDIAN_LOGO.
-const GLYPH_MASKS: Readonly<Record<string, number>> = {
-  " ": 0b0000,
-  "▀": 0b1100,
-  "▔": 0b1100,
-  "▃": 0b0011,
-  "▄": 0b0011,
-  "█": 0b1111,
-  "▌": 0b0101,
-  "▟": 0b0101,
-  "▎": 0b1010,
-  "▐": 0b1010,
-  "▙": 0b1010,
-  "▗": 0b0010,
-  "▘": 0b1000,
-  "▛": 0b1101,
-  "▜": 0b1110,
-  "▝": 0b1110,
-};
-
-const LOGO_COLUMNS = Math.max(...OBSIDIAN_LOGO.map((line) => line.length));
-const LOGO_PIXEL_ROWS = OBSIDIAN_LOGO.length * 2;
-// Diagonal light axis: top-right is lightest (t=1), bottom-left deepest (t=0).
-const DIAGONAL_SPAN = (LOGO_COLUMNS - 1) * 0.62 + (LOGO_PIXEL_ROWS - 1) * 0.38;
-
-function pixelFilled(pixelRow: number, column: number): boolean {
-  const glyph = OBSIDIAN_LOGO[Math.floor(pixelRow / 2)]?.[column] ?? " ";
-  const mask = GLYPH_MASKS[glyph] ?? 0;
-  return pixelRow % 2 === 0 ? (mask & 0b1100) !== 0 : (mask & 0b0011) !== 0;
-}
-
-function gradientColor(t: number, shine: LogoFrame, dim: boolean): [number, number, number] {
-  const segment = t * (GRADIENT_STOPS.length - 1);
-  const index = Math.min(GRADIENT_STOPS.length - 2, Math.floor(segment));
-  const fraction = segment - index;
-  const start = GRADIENT_STOPS[index];
-  const end = GRADIENT_STOPS[index + 1];
-  let red = start[0] + (end[0] - start[0]) * fraction;
-  let green = start[1] + (end[1] - start[1]) * fraction;
-  let blue = start[2] + (end[2] - start[2]) * fraction;
-  if (!dim && shine.shineStrength > 0) {
-    const intensity = Math.max(0, 1 - Math.abs(t - shine.shinePos) / SHINE_HALF_WIDTH) * shine.shineStrength;
-    red += (255 - red) * intensity;
-    green += (255 - green) * intensity;
-    blue += (255 - blue) * intensity;
-  }
-  if (dim) {
-    red *= 0.45;
-    green *= 0.45;
-    blue *= 0.45;
-  }
-  return [Math.round(red), Math.round(green), Math.round(blue)];
-}
-
-function colorEscape(t: number, shine: LogoFrame, background: boolean, dim: boolean): string {
+function gradientEscape(position: number, shine?: ShineConfig): string {
+  const shineStrength = shine && shine.strength > 0 ? shine.strength : 0;
   if (supportsTrueColor()) {
-    const [red, green, blue] = gradientColor(t, shine, dim);
-    return `\x1b[${background ? 48 : 38};2;${red};${green};${blue}m`;
+    const segment = position * (GRADIENT_STOPS.length - 1);
+    const index = Math.min(GRADIENT_STOPS.length - 2, Math.floor(segment));
+    const fraction = segment - index;
+    const start = GRADIENT_STOPS[index]!;
+    const end = GRADIENT_STOPS[index + 1]!;
+    let red = start[0] + (end[0] - start[0]) * fraction;
+    let green = start[1] + (end[1] - start[1]) * fraction;
+    let blue = start[2] + (end[2] - start[2]) * fraction;
+
+    if (shineStrength > 0) {
+      const intensity = Math.max(0, 1 - Math.abs(position - (shine?.pos ?? 0)) / SHINE_HALF_WIDTH) * shineStrength;
+      red += (255 - red) * intensity;
+      green += (255 - green) * intensity;
+      blue += (255 - blue) * intensity;
+    }
+    return `\x1b[38;2;${Math.round(red)};${Math.round(green)};${Math.round(blue)}m`;
   }
-  let index = Math.min(GRADIENT_RAMP_256.length - 1, Math.round(t * (GRADIENT_RAMP_256.length - 1)));
-  if (!dim && shine.shineStrength > 0) {
-    const intensity = Math.max(0, 1 - Math.abs(t - shine.shinePos) / SHINE_HALF_WIDTH) * shine.shineStrength;
+
+  let index = Math.min(GRADIENT_RAMP_256.length - 1, Math.round(position * (GRADIENT_RAMP_256.length - 1)));
+  if (shineStrength > 0) {
+    const intensity = Math.max(0, 1 - Math.abs(position - (shine?.pos ?? 0)) / SHINE_HALF_WIDTH) * shineStrength;
     if (intensity > 0.5) index = GRADIENT_RAMP_256.length - 1;
   }
-  if (dim) index = Math.max(0, index - 2);
-  return `\x1b[${background ? 48 : 38};5;${GRADIENT_RAMP_256[index]}m`;
+  return `\x1b[38;5;${GRADIENT_RAMP_256[index]}m`;
 }
 
-/**
- * Half-block logo rows: each cell paints its top and bottom pixel with separate
- * foreground/background shades, so the gradient runs at pixel resolution (24
- * steps) instead of one shade per glyph row.
- */
-export function logoRowsForFrame(frame: LogoFrame): string[] {
-  const rows: string[] = [];
-  for (let row = 0; row < OBSIDIAN_LOGO.length; row++) {
+function gradientLogo(phase = 0, shine?: ShineConfig): string[] {
+  const rows = OBSIDIAN_LOGO.length;
+  const columns = Math.max(...OBSIDIAN_LOGO.map((line) => line.length));
+  const span = Math.max(1, columns + rows - 1);
+  return OBSIDIAN_LOGO.map((line, row) => {
+    const paddedLine = line.padEnd(columns);
     let result = "";
-    for (let column = 0; column < LOGO_COLUMNS; column++) {
-      const topFilled = pixelFilled(row * 2, column);
-      const bottomFilled = pixelFilled(row * 2 + 1, column);
-      const topT = 1 - ((column * 0.62 + row * 2 * 0.38) / DIAGONAL_SPAN);
-      const bottomT = 1 - ((column * 0.62 + (row * 2 + 1) * 0.38) / DIAGONAL_SPAN);
-      const topDim = topT < 1 - frame.reveal && topT >= 1 - frame.reveal - REVEAL_EDGE;
-      const bottomDim = bottomT < 1 - frame.reveal && bottomT >= 1 - frame.reveal - REVEAL_EDGE;
-      const showTop = topFilled && topT >= 1 - frame.reveal - REVEAL_EDGE;
-      const showBottom = bottomFilled && bottomT >= 1 - frame.reveal - REVEAL_EDGE;
-      if (!showTop && !showBottom) {
-        result += " ";
+    for (let column = 0; column < paddedLine.length; column++) {
+      const character = paddedLine[column]!;
+      if (character === " ") {
+        result += character;
         continue;
       }
-      if (showTop && showBottom) {
-        result += `${colorEscape(topT, frame, false, topDim)}${colorEscape(bottomT, frame, true, bottomDim)}█\x1b[0m`;
-      } else if (showTop) {
-        result += `${colorEscape(topT, frame, false, topDim)}▀\x1b[0m`;
-      } else {
-        result += `${colorEscape(bottomT, frame, false, bottomDim)}▄\x1b[0m`;
-      }
+      const base = (column + (rows - 1 - row)) / span;
+      const position = (((base + phase) % 1) + 1) % 1;
+      result += `${gradientEscape(position, shine)}${character}${RESET}`;
     }
-    rows.push(result);
-  }
-  return rows;
+    return result;
+  });
+}
+
+export function introLogoFrame(progress: number): string[] {
+  const eased = 1 - (1 - progress) ** 3;
+  const phase = ((((1 - eased) * INTRO_SWEEPS) % 1) + 1) % 1;
+  const shinePos = (((progress * INTRO_SHINE_TRAVERSALS) % 1) + 1) % 1;
+  return gradientLogo(phase, { strength: (1 - eased) ** 1.5, pos: shinePos });
 }
 
 export function dailyStatus(vaultPath: string, now = new Date()): VaultInfo["dailyStatus"] {
@@ -337,7 +267,7 @@ export function ternLogoBlobIds(): string[] {
 
 let shineStartedAt: number | undefined;
 
-function showWelcome(ctx: ExtensionContext, model: string, provider: string, detectedVault: Vault, vault: VaultInfo, frame: LogoFrame): void {
+function showWelcome(ctx: ExtensionContext, model: string, provider: string, detectedVault: Vault, vault: VaultInfo, logo: readonly string[]): void {
   let logoBlobId: string | undefined;
   if (isTernHost()) {
     const ids = ternLogoBlobIds();
@@ -347,7 +277,7 @@ function showWelcome(ctx: ExtensionContext, model: string, provider: string, det
       logoBlobId = ids[index];
     }
   }
-  const input = { logo: logoRowsForFrame(frame), logoBlobId, model, provider, detectedVault, vault };
+  const input = { logo, logoBlobId, model, provider, detectedVault, vault };
   ctx.ui.setWidget(
     WIDGET_KEY,
     (ui) => (isTernHost() ? ternWelcomeTree(input, () => ui.size().columns) : tuiWelcomeTree(input)),
@@ -357,7 +287,6 @@ function showWelcome(ctx: ExtensionContext, model: string, provider: string, det
 
 export default function obsidianWelcome(pi: ExtensionAPI): void {
   let introTimer: NodeJS.Timeout | null = null;
-  let idleTimer: NodeJS.Timeout | null = null;
   let shineTimer: NodeJS.Timeout | null = null;
 
   function stopTimer(timer: NodeJS.Timeout | null): NodeJS.Timeout | null {
@@ -378,7 +307,6 @@ export default function obsidianWelcome(pi: ExtensionAPI): void {
       const startedAt = performance.now();
       showWelcome(ctx, model, provider, obsidianVault, info, introLogoFrame(0));
       introTimer = stopTimer(introTimer);
-      idleTimer = stopTimer(idleTimer);
       shineTimer = stopTimer(shineTimer);
       const shineStartedAt = performance.now();
       shineTimer = setInterval(() => {
@@ -386,26 +314,14 @@ export default function obsidianWelcome(pi: ExtensionAPI): void {
           shineTimer = stopTimer(shineTimer);
           return;
         }
-        showWelcome(ctx, model, provider, obsidianVault, info, SETTLED_FRAME);
+        showWelcome(ctx, model, provider, obsidianVault, info, gradientLogo());
       }, SHINE_TICK_MS);
       shineTimer.unref?.();
       introTimer = setInterval(() => {
         const progress = (performance.now() - startedAt) / INTRO_MS;
         if (progress >= 1) {
           introTimer = stopTimer(introTimer);
-          showWelcome(ctx, model, provider, obsidianVault, info, SETTLED_FRAME);
-          if (isTernHost()) {
-            const idleStartedAt = performance.now();
-            idleTimer = setInterval(() => {
-              if (!isTernHost()) {
-                idleTimer = stopTimer(idleTimer);
-                showWelcome(ctx, model, provider, obsidianVault, info, SETTLED_FRAME);
-                return;
-              }
-              showWelcome(ctx, model, provider, obsidianVault, info, idleLogoFrame(performance.now() - idleStartedAt));
-            }, IDLE_TICK_MS);
-            idleTimer.unref?.();
-          }
+          showWelcome(ctx, model, provider, obsidianVault, info, gradientLogo());
           return;
         }
         showWelcome(ctx, model, provider, obsidianVault, info, introLogoFrame(progress));
@@ -416,7 +332,6 @@ export default function obsidianWelcome(pi: ExtensionAPI): void {
 
   pi.on("input", async (_event, ctx) => {
     introTimer = stopTimer(introTimer);
-    idleTimer = stopTimer(idleTimer);
     shineTimer = stopTimer(shineTimer);
     shineStartedAt = undefined;
     ctx.ui.setWidget(WIDGET_KEY, undefined);

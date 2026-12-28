@@ -5,7 +5,7 @@ import { setNativeRenderingForTest } from "@oh-my-pi/pi-tui/host";
 import { blobId, getBlob, registerBlob } from "@oh-my-pi/pi-tui/native/blobs";
 import type { UiNode } from "@oh-my-pi/pi-tui";
 
-import { idleLogoFrame, introLogoFrame, isEmptySession, isTernHost, logoRowsForFrame, supportsTrueColor, truncate, visibleWidth } from "../src/obsidian-welcome.ts";
+import { introLogoFrame, isEmptySession, isTernHost, supportsTrueColor, truncate, visibleWidth } from "../src/obsidian-welcome.ts";
 import { ternLayoutTier, ternWelcomeTree, tuiWelcomeTree } from "../src/widget.tsx";
 import type { WelcomeTreeInput } from "../src/widget.tsx";
 
@@ -50,28 +50,17 @@ describe("truncate boundary", () => {
   });
 });
 
-describe("logoRowsForFrame", () => {
-  test("settled frame has 12 rows of half-blocks", () => {
-    const settled = logoRowsForFrame(introLogoFrame(1));
-    expect(settled).toHaveLength(12);
-    const plain = settled.map((line) => line.replace(/\x1b\[[0-9;]*m/g, ""));
+describe("introLogoFrame", () => {
+  test("returns 12 gradient rows for the original block logo", () => {
+    const rows = introLogoFrame(1);
+    expect(rows).toHaveLength(12);
+    const plain = rows.map((line) => line.replace(/\x1b\[[0-9;]*m/g, ""));
     expect(plain.join("")).toContain("█");
-    expect(plain.join("")).toContain("▀");
-    expect(plain.join("")).toContain("▄");
-    expect(introLogoFrame(2)).toEqual(introLogoFrame(1));
+    expect(rows.join("")).toContain("\x1b[38;2;");
   });
-  test("reveal starts near-empty and grows to the settled frame", () => {
-    const empty = logoRowsForFrame(introLogoFrame(0)).join("").replace(/\x1b\[[0-9;]*m/g, "");
-    const settled = logoRowsForFrame(introLogoFrame(1)).join("").replace(/\x1b\[[0-9;]*m/g, "");
-    const visible = (text: string) => [...text].filter((char) => char !== " ").length;
-    expect(visible(empty)).toBeLessThan(visible(settled) / 2);
-    expect(logoRowsForFrame(introLogoFrame(0.3))).not.toEqual(logoRowsForFrame(introLogoFrame(1)));
-  });
-  test("idle frame keeps the full logo and moves the shine", () => {
-    const first = logoRowsForFrame(idleLogoFrame(0));
-    const later = logoRowsForFrame(idleLogoFrame(4500));
-    expect(first).toHaveLength(12);
-    expect(later).not.toEqual(first);
+  test("intro frames differ from the settled frame", () => {
+    expect(introLogoFrame(0)).not.toEqual(introLogoFrame(1));
+    expect(introLogoFrame(0.3)).not.toEqual(introLogoFrame(1));
   });
 });
 
@@ -89,7 +78,7 @@ function kinds(node: TreeNode, out: string[] = []): string[] {
 
 function fixture() {
   return {
-    logo: logoRowsForFrame(introLogoFrame(1)),
+    logo: introLogoFrame(1),
     logoBlobId: "0123456789abcdef",
     model: "Terra 6.1",
     provider: "hai-openai",

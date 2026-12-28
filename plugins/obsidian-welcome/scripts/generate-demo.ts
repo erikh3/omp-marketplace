@@ -8,7 +8,7 @@ import { corpusEnvironment, describeTree } from "@oh-my-pi/pi-tui/testing/index"
 import { registerBlob } from "@oh-my-pi/pi-tui/native/blobs";
 import { paintNode } from "@oh-my-pi/pi-tui/term/paint";
 
-import { findVaultFromDirectory, idleLogoFrame, introLogoFrame, logoRowsForFrame, type LogoFrame, vaultInfo } from "../src/obsidian-welcome.ts";
+import { findVaultFromDirectory, introLogoFrame, vaultInfo } from "../src/obsidian-welcome.ts";
 import { ternWelcomeTree, tuiWelcomeTree, type WelcomeTreeInput } from "../src/widget.tsx";
 
 const PLUGIN_ROOT = dirname(import.meta.dir);
@@ -342,7 +342,7 @@ async function setFixtureTimes(): Promise<void> {
   }
 }
 
-async function fixtureInput(frame: LogoFrame): Promise<WelcomeTreeInput> {
+async function fixtureInput(logo: readonly string[]): Promise<WelcomeTreeInput> {
   const detectedVault = findVaultFromDirectory(VAULT_PATH);
   if (!detectedVault) throw new Error(`${VAULT_PATH} is not inside an Obsidian vault`);
   const logoBlobId = registerBlob(
@@ -350,7 +350,7 @@ async function fixtureInput(frame: LogoFrame): Promise<WelcomeTreeInput> {
     "image/svg+xml",
   );
   return {
-    logo: logoRowsForFrame(frame),
+    logo,
     logoBlobId,
     model: "Claude Sonnet 5",
     provider: "Anthropic",
@@ -359,13 +359,13 @@ async function fixtureInput(frame: LogoFrame): Promise<WelcomeTreeInput> {
   };
 }
 
-async function renderTuiSvg(frame: LogoFrame): Promise<string> {
-  const tree = tuiWelcomeTree(await fixtureInput(frame));
+async function renderTuiSvg(logo: readonly string[]): Promise<string> {
+  const tree = tuiWelcomeTree(await fixtureInput(logo));
   return renderSvg(paintNode(corpusEnvironment("dark"), tree as unknown as UiNode, TERMINAL_WIDTH).rows);
 }
 
-async function renderTernSvg(frame: LogoFrame): Promise<string> {
-  const tree = ternWelcomeTree(await fixtureInput(frame));
+async function renderTernSvg(logo: readonly string[]): Promise<string> {
+  const tree = ternWelcomeTree(await fixtureInput(logo));
   return renderTernTreeSvg(describeTree(tree as unknown as UiNode, corpusEnvironment("dark"), TERMINAL_WIDTH) as TreeNode);
 }
 
@@ -417,7 +417,7 @@ async function generateHost(host: "tui" | "tern"): Promise<void> {
   for (let index = 0; index < frameCount; index++) {
     const progress = Math.min(index / (FRAME_COUNT - 6), 1);
     const frame = host === "tern" && index >= FRAME_COUNT
-      ? idleLogoFrame((index - FRAME_COUNT + 1) * FRAME_DELAY * 10)
+      ? introLogoFrame(1)
       : introLogoFrame(progress);
     const svg = host === "tui" ? await renderTuiSvg(frame) : await renderTernSvg(frame);
     const svgPath = join(frameDirectory, `${String(index).padStart(3, "0")}.svg`);
