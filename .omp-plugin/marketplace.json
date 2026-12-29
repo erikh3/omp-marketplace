@@ -133,11 +133,11 @@
       "homepage": "https://github.com/erikh3/omp-marketplace/tree/main/plugins/gpt6-context-warning"
     },
     {
-      "name": "qwen-worker",
-      "description": "Named local Qwen worker agent for bounded repository tasks. Uses a configurable qwen model role with an explicit built-in tool list and no MCP, memory, or advisor by default.",
-      "source": "./qwen-worker",
+      "name": "local-worker",
+      "description": "Named self-hosted worker agent for bounded repository tasks. Uses a configurable local-worker model role with an explicit built-in tool list and no MCP, memory, or advisor by default.",
+      "source": "./local-worker",
       "category": "development",
-      "homepage": "https://github.com/erikh3/omp-marketplace/tree/main/plugins/qwen-worker"
+      "homepage": "https://github.com/erikh3/omp-marketplace/tree/main/plugins/local-worker"
     }
     ,
     {

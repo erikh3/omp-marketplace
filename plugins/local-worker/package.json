@@ -1,0 +1,7 @@
+{
+  "name": "local-worker",
+  "version": "0.2.0",
+  "description": "Ships the named local-worker task agent for bounded repository tasks on a self-hosted model.",
+  "private": true,
+  "omp": {}
+}
