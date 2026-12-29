@@ -1,7 +1,7 @@
 ---
-name: qwen-worker
-description: Investigate, implement, and verify bounded repository tasks with explicit acceptance criteria on a local Qwen model.
-model: "@qwen"
+name: local-worker
+description: Investigate, implement, and verify bounded repository tasks with explicit acceptance criteria on a self-hosted model.
+model: "@local-worker"
 thinking-level: high
 tools: read, grep, glob, lsp, ast_grep, edit, write, bash, eval, wait
 mcp: none
